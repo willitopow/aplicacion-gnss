@@ -87,7 +87,7 @@ test('DXF: estructura válida, capas, polilínea cerrada y puntos', () => {
       { nombre: 'C3', N: 10, E: 10, h: 1 }, { nombre: 'C4', N: 10, E: 0, h: 1 }] },
     { nombre: 'PALMA', tipo: 'puntos', puntos: [{ nombre: 'P1', N: 5, E: 5, h: null }] }
   ];
-  const dxf = Core.generarDXF(capas, { etiquetasPuntos: false });
+  const dxf = Core.generarDXF(capas, { etiquetasPuntos: false, senal: 'punto' });
   const lineas = dxf.split('\r\n');
   assert.strictEqual(lineas[0], '0');
   assert.strictEqual(lineas[1], 'SECTION');

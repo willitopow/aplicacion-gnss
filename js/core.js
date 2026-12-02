@@ -913,7 +913,7 @@
 
   // capas: [{ nombre, layer, tipo, puntos, union, bloque }] -> texto DXF (un layer por nombre común)
   function generarDXF(capas, opciones) {
-    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'punto', tamSenal: 0.5 }, opciones || {});
+    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5 }, opciones || {});
     const out = [];
     const par = (codigo, valor) => { out.push(String(codigo), String(valor)); };
     const num = v => Number(v).toFixed(4);

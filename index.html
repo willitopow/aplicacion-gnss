@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=54">
+<link rel="manifest" href="manifest.webmanifest?v=55">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=54">
+<link rel="stylesheet" href="css/estilo.css?v=55">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="expPuntos" type="button">Exportar puntos</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 54</span>
+      <span class="version">Versión 55</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -200,7 +200,7 @@
         <label class="boton campo-b">Altura del texto de puntos
           <input type="text" id="dxfAlturaPuntos" value="0.5" style="width:60px"></label>
         <label class="boton campo-b">Señal del punto
-          <select id="dxfSenal" class="selector"><option value="punto" selected>Punto</option><option value="cruz">Cruz</option><option value="ninguna">Ninguna</option></select></label>
+          <select id="dxfSenal" class="selector"><option value="punto">Punto (depende del dibujo)</option><option value="cruz" selected>Cruz (recomendada)</option><option value="ninguna">Ninguna</option></select></label>
         <label class="boton campo-b">Tamaño de la señal
           <input type="text" id="dxfTamSenal" value="0.5" style="width:60px"></label>
         <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
@@ -340,10 +340,10 @@
 
 </div>
 
-<script src="js/core.js?v=54"></script>
-<script src="js/app.js?v=54"></script>
-<script src="js/replanteo.js?v=54"></script>
-<script src="js/ui.js?v=54"></script>
+<script src="js/core.js?v=55"></script>
+<script src="js/app.js?v=55"></script>
+<script src="js/replanteo.js?v=55"></script>
+<script src="js/ui.js?v=55"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
