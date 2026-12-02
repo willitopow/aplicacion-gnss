@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=53">
+<link rel="manifest" href="manifest.webmanifest?v=54">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=53">
+<link rel="stylesheet" href="css/estilo.css?v=54">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="expPuntos" type="button">Exportar puntos</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 53</span>
+      <span class="version">Versión 54</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -197,6 +197,12 @@
         <label class="boton check-b"><input type="checkbox" id="chkDxfFiguras" checked> Figuras del croquis</label>
         <label class="boton check-b"><input type="checkbox" id="chkCurvasDXF"> Curvas de nivel</label>
         <label class="boton check-b"><input type="checkbox" id="chkMarcoDXF" checked> Con marco y rótulo</label>
+        <label class="boton campo-b">Altura del texto de puntos
+          <input type="text" id="dxfAlturaPuntos" value="0.5" style="width:60px"></label>
+        <label class="boton campo-b">Señal del punto
+          <select id="dxfSenal" class="selector"><option value="punto" selected>Punto</option><option value="cruz">Cruz</option><option value="ninguna">Ninguna</option></select></label>
+        <label class="boton campo-b">Tamaño de la señal
+          <input type="text" id="dxfTamSenal" value="0.5" style="width:60px"></label>
         <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
         <button id="btnFormato" type="button" class="boton">Puntos formato<br>AutoCAD</button>
         <button id="btnCortesCSV" type="button" class="boton">Cortes<br>CSV</button>
@@ -243,7 +249,7 @@
       <div class="tabla-capas">
         <table>
           <thead>
-            <tr><th>Ver</th><th>Capa</th><th>Tipo</th><th>Puntos</th><th>Área m²</th><th>Ha</th><th>Perím./Long. m</th><th>Orden de unión</th><th>Bloque DXF</th><th>Aviso</th></tr>
+            <tr><th>Ver</th><th>Capa</th><th>Tipo</th><th>Puntos</th><th>Área m²</th><th>Ha</th><th>Perím./Long. m</th><th>Orden de unión</th><th>Capa DXF</th><th>Bloque DXF</th><th>Aviso</th></tr>
           </thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -334,10 +340,10 @@
 
 </div>
 
-<script src="js/core.js?v=53"></script>
-<script src="js/app.js?v=53"></script>
-<script src="js/replanteo.js?v=53"></script>
-<script src="js/ui.js?v=53"></script>
+<script src="js/core.js?v=54"></script>
+<script src="js/app.js?v=54"></script>
+<script src="js/replanteo.js?v=54"></script>
+<script src="js/ui.js?v=54"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

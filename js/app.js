@@ -208,6 +208,7 @@
         c.tipo = prev ? prev.tipo : c.tipo;
         c.union = prev ? prev.union : '';
         c.bloque = prev ? (prev.bloque || '') : '';
+        c.layerDXF = prev ? (prev.layerDXF || '') : '';
       }
       // Todas las capas se dibujan (los puntos se ven); el ajuste de vista ignora las de un solo punto
       c.incluir = prev ? prev.incluir : true;
@@ -366,6 +367,7 @@
         '<td>' + (r.perimetro > 0 ? r.perimetro.toFixed(2) : r.longitud > 0 ? r.longitud.toFixed(2) : '—') + '</td>' +
         '<td><input type="text" class="union" data-i="' + i + '" value="' + esc(c.union || '') +
           '" placeholder="ej: 1-2-3-4-1"' + (c.tipo === 'puntos' ? ' disabled' : '') + '></td>' +
+        '<td><input type="text" class="capadxf" data-i="' + i + '" value="' + esc(c.layerDXF || '') + '" placeholder="' + esc(c.layer || c.nombre) + '" style="width:100px"></td>' +
         '<td><input type="text" class="bloque" data-i="' + i + '" value="' + esc(c.bloque || '') + '" placeholder="ARBOL" style="width:90px"></td>' +
         '<td class="aviso">' + esc(r.aviso) + '</td>';
       tb.appendChild(tr);
@@ -1283,6 +1285,11 @@
     mostrar(pts.length + ' puntos exportados en formato ' + letras + '.');
   }
 
+  function leerNumero(id, defecto) {
+    const v = Number(String($(id).value).replace(',', '.'));
+    return isFinite(v) && v > 0 ? v : defecto;
+  }
+
   function exportarDXF() {
     // Opciones de exportación: puntos, figuras, números y altura en los puntos
     const incPuntos = $('chkDxfPuntos').checked, incFig = $('chkDxfFiguras').checked;
@@ -1300,6 +1307,9 @@
       nivelesEtiq: nivelesEtiquetadosActual(),
       etiquetasArea: $('chkEtqArea').checked,
       alturaTexto: alt,
+      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
+      senal: $('dxfSenal').value,
+      tamSenal: leerNumero('dxfTamSenal', 0.5),
       curvas: curvas
     });
     descargar(estado.nombreBase + '.dxf', txt, 'application/dxf');
@@ -1341,6 +1351,8 @@
       if (e.target.classList.contains('tipo')) {
         estado.capas[i].tipo = e.target.value;
         refrescar();
+      } else if (e.target.classList.contains('capadxf')) {
+        estado.capas[i].layerDXF = e.target.value.trim().replace(/\s+/g, '_').toUpperCase();
       } else if (e.target.classList.contains('bloque')) {
         estado.capas[i].bloque = e.target.value.trim().toUpperCase().replace(/\s+/g, '_');
         refrescar();

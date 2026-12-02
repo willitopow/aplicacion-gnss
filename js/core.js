@@ -913,7 +913,7 @@
 
   // capas: [{ nombre, layer, tipo, puntos, union, bloque }] -> texto DXF (un layer por nombre común)
   function generarDXF(capas, opciones) {
-    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1 }, opciones || {});
+    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'punto', tamSenal: 0.5 }, opciones || {});
     const out = [];
     const par = (codigo, valor) => { out.push(String(codigo), String(valor)); };
     const num = v => Number(v).toFixed(4);
@@ -922,12 +922,12 @@
     const usados = new Set(['0']);
     const mapaCapa = new Map();   // nombre de layer -> { ly, color }
     capas.forEach(c => {
-      const clave = c.layer || c.nombre;
+      const clave = c.layerDXF || c.layer || c.nombre;
       if (!mapaCapa.has(clave)) {
         mapaCapa.set(clave, { ly: nombreLayerDXF(clave, usados), color: PALETA[mapaCapa.size % PALETA.length] });
       }
     });
-    const items = capas.map(c => ({ capa: c, ly: mapaCapa.get(c.layer || c.nombre).ly }));
+    const items = capas.map(c => ({ capa: c, ly: mapaCapa.get(c.layerDXF || c.layer || c.nombre).ly }));
     let lyCurvas = null, lyTxt = null;
     if (o.curvas && o.curvas.curvas && o.curvas.curvas.length) {
       lyCurvas = nombreLayerDXF('CURVAS', usados);
@@ -953,6 +953,7 @@
     par(9, '$ACADVER'); par(1, 'AC1009');
     par(9, '$DWGCODEPAGE'); par(3, 'ANSI_1252');
     par(9, '$INSUNITS'); par(70, 6);            // 6 = metros
+    if (o.senal === 'punto') { par(9, '$PDMODE'); par(70, 0); par(9, '$PDSIZE'); par(40, num(o.tamSenal)); }   // punto de tamaño fijo
     par(0, 'ENDSEC');
 
     // TABLES (capas)
@@ -994,14 +995,18 @@
           if (capa.bloque) {
             par(0, 'INSERT'); par(8, ly); par(2, capa.bloque); par(10, num(p.E)); par(20, num(p.N)); par(30, num(z(p)));
             par(41, '1'); par(42, '1'); par(43, '1'); par(50, '0');
-          } else {
+          } else if (o.senal === 'cruz') {
+            const t = o.tamSenal / 2, zz = num(z(p));
+            par(0, 'LINE'); par(8, ly); par(10, num(p.E - t)); par(20, num(p.N)); par(30, zz); par(11, num(p.E + t)); par(21, num(p.N)); par(31, zz);
+            par(0, 'LINE'); par(8, ly); par(10, num(p.E)); par(20, num(p.N - t)); par(30, zz); par(11, num(p.E)); par(21, num(p.N + t)); par(31, zz);
+          } else if (o.senal === 'punto') {
             par(0, 'POINT'); par(8, ly); par(10, num(p.E)); par(20, num(p.N)); par(30, num(z(p)));
           }
           // Etiqueta: número, altura o ambos (según lo elegido en Exportar)
           const partes = [];
           if (o.etiquetasPuntos) partes.push(numeroPunto(p));
           if (o.alturasPuntos) partes.push(z(p).toFixed(2));
-          if (partes.length) texto(ly, p.E + alt * 0.5, p.N + alt * 0.5, partes.join(' '), alt);
+          if (partes.length) texto(ly, p.E + o.alturaPuntos * 0.5, p.N + o.alturaPuntos * 0.5, partes.join(' '), o.alturaPuntos);
         });
         return;
       }
