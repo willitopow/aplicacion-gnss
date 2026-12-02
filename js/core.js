@@ -912,6 +912,56 @@
   };
 
   // capas: [{ nombre, layer, tipo, puntos, union, bloque }] -> texto DXF (un layer por nombre común)
+  // Script de AutoCAD (.scr): crea las capas, dibuja cada punto con su señal y su texto.
+  // Se ejecuta con el comando SCRIPT en cualquier dibujo (no depende de la plantilla ni de PDMODE).
+  // Opciones: alturaPuntos, senal ('cruz' | 'punto' | 'ninguna'), tamSenal, etiquetasPuntos (número),
+  // alturasPuntos (altura), descripcion (código/descripción en el texto).
+  function generarSCR(capas, opciones) {
+    const o = Object.assign({ alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5, etiquetasPuntos: true,
+                              alturasPuntos: false, descripcion: true }, opciones || {});
+    const f = v => Number(v).toFixed(3);
+    const usados = new Set();
+    const lineas = [];
+    lineas.push('; Linderos GNSS: puntos del levantamiento');
+    lineas.push('; Para usarlo: en AutoCAD escribe SCRIPT y elige este archivo.');
+    const capasPuntos = capas.filter(c => c.tipo === 'puntos' && c.puntos && c.puntos.length);
+    const nombres = new Map();
+    capasPuntos.forEach(c => {
+      const clave = c.layerDXF || c.layer || c.nombre;
+      if (!nombres.has(clave)) nombres.set(clave, nombreLayerDXF(clave, usados));
+    });
+    const colores = [1, 2, 3, 4, 5, 6, 7, 30, 40, 50, 60, 70, 110, 140, 170, 200, 240];
+    let k = 0;
+    nombres.forEach(nombre => {
+      lineas.push('-LAYER'); lineas.push('M'); lineas.push(nombre); lineas.push('');
+      lineas.push('-LAYER'); lineas.push('C'); lineas.push(String(colores[(k++) % colores.length])); lineas.push(nombre); lineas.push('');
+    });
+    if (o.senal === 'punto') { lineas.push('PDMODE'); lineas.push('0'); lineas.push('PDSIZE'); lineas.push(f(o.tamSenal)); }
+    capasPuntos.forEach(c => {
+      const clave = c.layerDXF || c.layer || c.nombre;
+      lineas.push('-LAYER'); lineas.push('S'); lineas.push(nombres.get(clave)); lineas.push('');
+      c.puntos.forEach(p => {
+        const E = p.E, N = p.N, Z = (p.h === null || p.h === undefined) ? 0 : p.h;
+        if (o.senal === 'cruz') {
+          const t = o.tamSenal / 2;
+          lineas.push('LINE'); lineas.push(f(E - t) + ',' + f(N)); lineas.push(f(E + t) + ',' + f(N)); lineas.push('');
+          lineas.push('LINE'); lineas.push(f(E) + ',' + f(N - t)); lineas.push(f(E) + ',' + f(N + t)); lineas.push('');
+        } else if (o.senal === 'punto') {
+          lineas.push('POINT'); lineas.push(f(E) + ',' + f(N) + ',' + f(Z)); lineas.push('');
+        }
+        const partes = [];
+        if (o.etiquetasPuntos) partes.push(numeroPunto(p));
+        if (o.descripcion && p.codigo) partes.push(String(p.codigo).replace(/\s+/g, ' ').trim());
+        if (o.alturasPuntos) partes.push(f(Z));
+        if (partes.length) {
+          lineas.push('TEXT'); lineas.push(f(E + o.alturaPuntos * 0.5) + ',' + f(N + o.alturaPuntos * 0.5));
+          lineas.push(f(o.alturaPuntos)); lineas.push('0'); lineas.push(sinAcentos(partes.join(' ')));
+        }
+      });
+    });
+    return lineas.join('\r\n') + '\r\n';
+  }
+
   function generarDXF(capas, opciones) {
     const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5 }, opciones || {});
     const out = [];
@@ -1294,7 +1344,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    nombreLayerDXF, generarDXF, generarCSV, aFormatoAutocad,
+    nombreLayerDXF, generarDXF, generarSCR, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 

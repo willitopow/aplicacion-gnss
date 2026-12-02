@@ -1290,6 +1290,22 @@
     return isFinite(v) && v > 0 ? v : defecto;
   }
 
+  // Script de AutoCAD con puntos, capas, números y descripciones
+  function exportarSCR() {
+    const act = activas().filter(c => c.tipo === 'puntos');
+    if (!act.length) return mostrar('Elige al menos un grupo de puntos para exportar.', true);
+    const txt = Core.generarSCR(act, {
+      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
+      senal: $('dxfSenal').value,
+      tamSenal: leerNumero('dxfTamSenal', 0.5),
+      etiquetasPuntos: $('chkDxfNumeros').checked,
+      alturasPuntos: $('chkDxfAlturas').checked,
+      descripcion: true
+    });
+    descargar(estado.nombreBase + '_puntos.scr', txt, 'text/plain');
+    mostrar('Script generado: en AutoCAD escribe SCRIPT y elige el archivo.');
+  }
+
   function exportarDXF() {
     // Opciones de exportación: puntos, figuras, números y altura en los puntos
     const incPuntos = $('chkDxfPuntos').checked, incFig = $('chkDxfFiguras').checked;
@@ -1576,6 +1592,7 @@
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
     $('btnDXF').addEventListener('click', exportarDXF);
+    $('btnSCR').addEventListener('click', exportarSCR);
     $('btnOrdenAplicar').addEventListener('click', procesarConOrden);
     window.linderosGetPuntos = () => estado.puntos;   // para el módulo de replanteo
     $('btnExportarPuntos').addEventListener('click', exportarPuntos);

@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=55">
+<link rel="manifest" href="manifest.webmanifest?v=56">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=55">
+<link rel="stylesheet" href="css/estilo.css?v=56">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="expPuntos" type="button">Exportar puntos</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 55</span>
+      <span class="version">Versión 56</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -191,6 +191,7 @@
     <div class="grupo" data-tab="exportar" hidden>
       <div class="botones">
         <button id="btnDXF" type="button" class="boton grande primario"><span class="ico-b">💾</span>DXF</button>
+        <button id="btnSCR" type="button" class="boton grande"><span class="ico-b">⌨️</span>Script<br>AutoCAD (.scr)</button>
         <label class="boton check-b"><input type="checkbox" id="chkDxfPuntos" checked> Puntos</label>
         <label class="boton check-b"><input type="checkbox" id="chkDxfNumeros" checked> Números en puntos</label>
         <label class="boton check-b"><input type="checkbox" id="chkDxfAlturas"> Altura en puntos</label>
@@ -340,10 +341,10 @@
 
 </div>
 
-<script src="js/core.js?v=55"></script>
-<script src="js/app.js?v=55"></script>
-<script src="js/replanteo.js?v=55"></script>
-<script src="js/ui.js?v=55"></script>
+<script src="js/core.js?v=56"></script>
+<script src="js/app.js?v=56"></script>
+<script src="js/replanteo.js?v=56"></script>
+<script src="js/ui.js?v=56"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
