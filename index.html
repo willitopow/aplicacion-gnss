@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=51">
+<link rel="manifest" href="manifest.webmanifest?v=53">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=51">
+<link rel="stylesheet" href="css/estilo.css?v=53">
 </head>
 <body>
 <div class="app">
@@ -29,8 +29,9 @@
     <button class="pestana" data-tab="marco" type="button">Marco y rótulo</button>
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="expPuntos" type="button">Exportar puntos</button>
+    <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 51</span>
+      <span class="version">Versión 53</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -41,7 +42,7 @@
     <div class="grupo" data-tab="inicio">
       <div class="botones">
         <label class="boton grande boton-archivo"><span class="ico-b">📂</span>Importar<br>archivo
-          <input type="file" id="archivo" accept=".csv,.txt,.tsv,.xls,.xlsx,.xlsm" hidden></label>
+          <input type="file" id="archivo" accept=".csv,.txt,.dat,.tsv,.xls,.xlsx,.xlsm" hidden></label>
         <button type="button" class="boton grande" data-panel="panel-pegar"><span class="ico-b">📋</span>Pegar<br>texto</button>
         <button type="button" class="boton grande" data-panel="panel-agregar"><span class="ico-b">➕</span>Agregar<br>punto</button>
       </div>
@@ -159,6 +160,13 @@
         <button id="btnImprimir" type="button" class="boton grande primario"><span class="ico-b">🖨️</span>Imprimir</button>
       </div>
       <div class="titulo-grupo">Marco e impresión</div>
+    </div>
+
+    <div class="grupo" data-tab="replanteo" hidden>
+      <div class="botones">
+        <button type="button" class="boton grande primario" data-panel="panel-replanteo"><span class="ico-b">📐</span>Abrir<br>replanteo</button>
+      </div>
+      <div class="titulo-grupo">Replanteo: sube un plano de AutoCAD (DXF), elige un punto y mira distancia y rumbo desde tu estación</div>
     </div>
 
     <div class="grupo" data-tab="expPuntos" hidden>
@@ -290,6 +298,28 @@
       <button id="btnOrdenAplicar" type="button" class="primario">Importar con este orden</button>
     </section>
 
+    <section id="panel-replanteo" class="flotante" hidden style="width:min(96vw,980px)">
+      <header><b>Replanteo desde plano DXF</b><button type="button" class="cerrar-panel">✕</button></header>
+      <div class="rejilla">
+        <label class="campo">Plano DXF de AutoCAD <input type="file" id="repArchivo" accept=".dxf"></label>
+        <label class="campo">Ajuste del plano ΔE (m) <input type="text" id="repDE" value="0"></label>
+        <label class="campo">Ajuste del plano ΔN (m) <input type="text" id="repDN" value="0"></label>
+        <label class="campo">Mi estación E <input type="text" id="repEE" placeholder="E del receptor"></label>
+        <label class="campo">Mi estación N <input type="text" id="repEN" placeholder="N del receptor"></label>
+        <label class="campo">Punto del levantamiento <select id="repPunto"></select></label>
+        <div><button type="button" id="repUsarPunto">Usar como estación</button> <button type="button" id="repRefrescar">Actualizar lista de puntos</button></div>
+        <label class="campo">Buscar en el plano <input type="text" id="repBuscar"></label>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <svg id="repMapa" style="width:520px;max-width:100%;height:360px;background:#0b1220;border-radius:6px"></svg>
+        <div style="flex:1;min-width:260px">
+          <div id="repLista" style="max-height:200px;overflow:auto;font-size:12px"></div>
+          <div id="repInfo" class="resumen" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <p class="ayuda">Las coordenadas de la estación son las que lee tu receptor (en el mismo sistema que el levantamiento). Si el plano de AutoCAD está en otro sistema o corrido, usa el ajuste ΔE y ΔN para alinearlo con dos puntos conocidos.</p>
+    </section>
+
     <section id="panel-croquis" class="flotante ancho" hidden>
       <header><b>Figuras del croquis</b><button type="button" class="cerrar-panel">✕</button></header>
       <p class="ayuda">Una línea por figura: <code>NOMBRE / tipo / orden</code>. Tipos: <code>polilinea</code> (cerrada si repites el primero), <code>arco</code>, <code>circulo</code>, <code>linea</code>, <code>borde</code>, <code>puntos</code>.</p>
@@ -304,9 +334,10 @@
 
 </div>
 
-<script src="js/core.js?v=51"></script>
-<script src="js/app.js?v=51"></script>
-<script src="js/ui.js?v=51"></script>
+<script src="js/core.js?v=53"></script>
+<script src="js/app.js?v=53"></script>
+<script src="js/replanteo.js?v=53"></script>
+<script src="js/ui.js?v=53"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

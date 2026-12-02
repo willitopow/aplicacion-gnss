@@ -224,6 +224,87 @@
     return letras.join('');
   }
 
+  // Orden de los puntos por su número (1, 2, 3… y no por capas)
+  function ordenarPuntos(puntos) {
+    const num = p => { const m = String(p.nombre || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; };
+    return puntos.slice().sort((a, b) => {
+      const d = num(a) - num(b);
+      if (d !== 0 && !isNaN(d)) return d;
+      return (a.orden || 0) - (b.orden || 0);
+    });
+  }
+
+  // Lee un DXF de AutoCAD (sección ENTITIES). Devuelve vértices seleccionables y líneas en E (X) y N (Y).
+  function leerDXF(texto) {
+    const L = String(texto).replace(/\r/g, '').split('\n');
+    const pares = [];
+    for (let i = 0; i + 1 < L.length; i += 2) pares.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
+    const ini = pares.findIndex(p => p[0] === 2 && p[1] === 'ENTITIES');
+    if (ini < 0) throw new Error('El archivo no tiene la sección ENTITIES: revisa que sea un DXF de AutoCAD.');
+    const ents = [];
+    let cur = null;
+    for (let k = ini + 1; k < pares.length; k++) {
+      const [cod, val] = pares[k];
+      if (cod === 0) {
+        if (val === 'ENDSEC') break;
+        cur = { tipo: val, g: [] };
+        ents.push(cur);
+      } else if (cur) cur.g.push([cod, val]);
+    }
+    const get = (g, cod) => { const x = g.find(p => p[0] === cod); return x ? x[1] : undefined; };
+    const num = (g, cod) => parseFloat(get(g, cod));
+    const capaDe = g => get(g, 8) || '0';
+    const vertices = [], lineas = [], textos = [];
+    const addV = (E, N, tipo, capa, etiqueta) => {
+      if (isFinite(E) && isFinite(N)) vertices.push({ id: vertices.length, E: E, N: N, tipo: tipo, capa: capa, etiqueta: etiqueta || '' });
+    };
+    for (let k = 0; k < ents.length; k++) {
+      const e = ents[k], capa = capaDe(e.g);
+      if (e.tipo === 'POINT') {
+        addV(num(e.g, 10), num(e.g, 20), 'Punto', capa);
+      } else if (e.tipo === 'LINE') {
+        const A = { E: num(e.g, 10), N: num(e.g, 20) }, B = { E: num(e.g, 11), N: num(e.g, 21) };
+        lineas.push({ pts: [A, B], cerrada: false, capa: capa });
+        addV(A.E, A.N, 'Línea', capa); addV(B.E, B.N, 'Línea', capa);
+      } else if (e.tipo === 'LWPOLYLINE') {
+        const pts = [];
+        e.g.forEach(([cod, val]) => {
+          if (cod === 10) pts.push({ E: parseFloat(val), N: NaN });
+          else if (cod === 20 && pts.length) pts[pts.length - 1].N = parseFloat(val);
+        });
+        const cerrada = (num(e.g, 70) & 1) === 1;
+        lineas.push({ pts: pts, cerrada: cerrada, capa: capa });
+        pts.forEach(p => addV(p.E, p.N, 'Polilínea', capa));
+      } else if (e.tipo === 'POLYLINE') {
+        const pts = [];
+        let j = k + 1;
+        while (j < ents.length && ents[j].tipo !== 'SEQEND') {
+          if (ents[j].tipo === 'VERTEX') pts.push({ E: num(ents[j].g, 10), N: num(ents[j].g, 20) });
+          j++;
+        }
+        const cerrada = (num(e.g, 70) & 1) === 1;
+        lineas.push({ pts: pts, cerrada: cerrada, capa: capa });
+        pts.forEach(p => addV(p.E, p.N, 'Polilínea', capa));
+        k = j;
+      } else if (e.tipo === 'INSERT') {
+        addV(num(e.g, 10), num(e.g, 20), 'Bloque', capa, get(e.g, 2) || '');
+      } else if (e.tipo === 'TEXT' || e.tipo === 'MTEXT') {
+        textos.push({ E: num(e.g, 10), N: num(e.g, 20), texto: get(e.g, 1) || '', capa: capa });
+      }
+    }
+    if (!vertices.length && !lineas.length) throw new Error('No encontré puntos ni líneas en el plano.');
+    return { vertices: vertices, lineas: lineas, textos: textos };
+  }
+
+  // Replanteo: distancia y rumbo (azimut, desde el Norte, sentido horario) desde la estación hasta el punto
+  function replanteoDatos(estacion, destino) {
+    const dE = destino.E - estacion.E, dN = destino.N - estacion.N;
+    const dist = Math.hypot(dE, dN);
+    let az = Math.atan2(dE, dN) * 180 / Math.PI;
+    if (az < 0) az += 360;
+    return { dE: dE, dN: dN, dist: dist, azimut: az };
+  }
+
   // Puntos -> texto en el orden de letras dado (P, N, E, A, C, D). PNEZD = formato AutoCAD.
   function puntosATexto(puntos, letras, conEncabezado) {
     const L = String(letras || 'PNEAC').toUpperCase();
@@ -1206,7 +1287,7 @@
     aNumero, sinAcentos, numeroPunto,
     textoAFilas, libroAFilas, filasAPuntos,
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
-    triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto,
+    triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
     nombreLayerDXF, generarDXF, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones

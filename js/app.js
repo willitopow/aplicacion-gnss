@@ -1273,7 +1273,7 @@
   // Exportar puntos: formato elegido con letras (PNEAC, PNEAD, PNEA, PNEZD = AutoCAD)
   function exportarPuntos() {
     if (!$('chkExpPuntos').checked) return mostrar('Marca "Exportar puntos" para descargar los puntos.', true);
-    const pts = puntosDe(activas());
+    const pts = Core.ordenarPuntos(puntosDe(activas()));   // en orden de número, no por capas
     if (!pts.length) return mostrar('No hay puntos activos para exportar.', true);
     const pedido = ($('letrasSalida').value || 'PNEAC').trim().toUpperCase();
     const esAutocad = pedido === 'PNEZD';                     // formato de AutoCAD (número,N,E,h,descripción)
@@ -1565,6 +1565,7 @@
     $('btnImprimir').addEventListener('click', imprimirPlano);
     $('btnDXF').addEventListener('click', exportarDXF);
     $('btnOrdenAplicar').addEventListener('click', procesarConOrden);
+    window.linderosGetPuntos = () => estado.puntos;   // para el módulo de replanteo
     $('btnExportarPuntos').addEventListener('click', exportarPuntos);
     $('formatoPuntos').addEventListener('change', () => {
       if ($('formatoPuntos').value) $('letrasSalida').value = $('formatoPuntos').value;
