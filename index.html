@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=56">
+<link rel="manifest" href="manifest.webmanifest?v=58">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=56">
+<link rel="stylesheet" href="css/estilo.css?v=58">
 </head>
 <body>
 <div class="app">
@@ -25,13 +25,13 @@
     <button class="pestana" data-tab="croquis" type="button">Croquis</button>
     <button class="pestana" data-tab="curvas" type="button">Curvas de nivel</button>
     <button class="pestana" data-tab="volumen" type="button">Corte y volumen</button>
-    <button class="pestana" data-tab="perfiles" type="button">Perfiles</button>
+    <button class="pestana" data-tab="perfil" type="button">Perfil longitudinal</button>
+    <button class="pestana" data-tab="secciones" type="button">Secciones transversales</button>
     <button class="pestana" data-tab="marco" type="button">Marco y rótulo</button>
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
-    <button class="pestana" data-tab="expPuntos" type="button">Exportar puntos</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 56</span>
+      <span class="version">Versión 58</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -124,18 +124,28 @@
       <div class="titulo-grupo">Corte y relleno</div>
     </div>
 
-    <div class="grupo" data-tab="perfiles" hidden>
+    <div class="grupo" data-tab="perfil" hidden>
       <div class="botones">
         <button id="btnDibujarEje" type="button" class="boton grande primario"><span class="ico-b">📏</span>Dibujar<br>eje</button>
         <label class="boton campo-b">Eje
           <select id="selEje" class="selector"></select></label>
+        <button id="btnTerminarEje" type="button" class="boton">Terminar<br>(Enter)</button>
+        <button id="btnQuitarPunto" type="button" class="boton">Quitar último<br>punto</button>
+        <button id="btnEditarEje" type="button" class="boton">Editar eje<br>(quitar tramos)</button>
+        <button id="btnPerfil" type="button" class="boton grande primario"><span class="ico-b">〰️</span>Calcular<br>perfil</button>
+      </div>
+      <div class="titulo-grupo">Perfil longitudinal: dibuja el eje y termina con Enter (Escape cancela, Retroceso quita el último punto). La cota de diseño va en Corte y volumen.</div>
+    </div>
+
+    <div class="grupo" data-tab="secciones" hidden>
+      <div class="botones">
         <label class="boton campo-b">Secciones cada (m)
           <input type="text" id="intervaloSec" inputmode="decimal" value="5"></label>
         <label class="boton campo-b">Ancho a cada lado (m)
           <input type="text" id="semiancho" inputmode="decimal" value="10"></label>
-        <button id="btnPerfil" type="button" class="boton grande primario" data-resultado="1"><span class="ico-b">〰️</span>Perfil y<br>secciones</button>
+        <button id="btnSecciones" type="button" class="boton grande primario"><span class="ico-b">▦</span>Calcular<br>secciones</button>
       </div>
-      <div class="titulo-grupo">Perfiles</div>
+      <div class="titulo-grupo">Secciones transversales: usa el eje elegido en Perfil longitudinal.</div>
     </div>
 
     <div class="grupo" data-tab="marco" hidden>
@@ -169,46 +179,37 @@
       <div class="titulo-grupo">Replanteo: sube un plano de AutoCAD (DXF), elige un punto y mira distancia y rumbo desde tu estación</div>
     </div>
 
-    <div class="grupo" data-tab="expPuntos" hidden>
-      <div class="botones">
-        <label class="boton check-b"><input type="checkbox" id="chkExpPuntos" checked> Exportar puntos</label>
-        <label class="boton campo-b">Formato
-          <select id="formatoPuntos" class="selector">
-            <option value="PNEAC" selected>PNEAC (punto, norte, este, altura, código)</option>
-            <option value="PNEAD">PNEAD (con descripción)</option>
-            <option value="PNEA">PNEA (sin código)</option>
-            <option value="PNEZD">PNEZD (formato AutoCAD)</option>
-            <option value="">Personalizado…</option>
-          </select></label>
-        <label class="boton campo-b">Orden en que se descargan las columnas
-          <input type="text" id="letrasSalida" value="PNEAC" style="width:90px" title="Letras: P punto, N norte, E este, A altura, C código, D descripción, - vacío. Ej.: PNEAC"></label>
-        <label class="boton check-b"><input type="checkbox" id="encabezadoSalida"> Con encabezado</label>
-        <button id="btnExportarPuntos" type="button" class="boton grande primario"><span class="ico-b">📤</span>Descargar<br>puntos</button>
-      </div>
-      <div class="titulo-grupo">Descargar puntos: escribe el orden de las columnas (P punto, N norte, E este, A altura, C código, D descripción). Ej.: PNEAC</div>
-    </div>
-
     <div class="grupo" data-tab="exportar" hidden>
       <div class="botones">
-        <button id="btnDXF" type="button" class="boton grande primario"><span class="ico-b">💾</span>DXF</button>
-        <button id="btnSCR" type="button" class="boton grande"><span class="ico-b">⌨️</span>Script<br>AutoCAD (.scr)</button>
-        <label class="boton check-b"><input type="checkbox" id="chkDxfPuntos" checked> Puntos</label>
+        <label class="boton check-b"><input type="checkbox" id="chkExpPts" checked> Puntos</label>
+        <label class="boton campo-b">Formato puntos
+          <select id="fmtPts" class="selector"><option value="scr">Script AutoCAD (.scr)</option><option value="dxf">DXF</option><option value="csv">CSV</option></select></label>
+        <label class="boton campo-b">Orden columnas CSV
+          <input type="text" id="letrasSalida" value="PNEAC" style="width:90px"></label>
+        <label class="boton check-b"><input type="checkbox" id="encabezadoSalida"> CSV con encabezado</label>
         <label class="boton check-b"><input type="checkbox" id="chkDxfNumeros" checked> Números en puntos</label>
         <label class="boton check-b"><input type="checkbox" id="chkDxfAlturas"> Altura en puntos</label>
-        <label class="boton check-b"><input type="checkbox" id="chkDxfFiguras" checked> Figuras del croquis</label>
-        <label class="boton check-b"><input type="checkbox" id="chkCurvasDXF"> Curvas de nivel</label>
-        <label class="boton check-b"><input type="checkbox" id="chkMarcoDXF" checked> Con marco y rótulo</label>
-        <label class="boton campo-b">Altura del texto de puntos
+        <label class="boton campo-b">Altura del texto
           <input type="text" id="dxfAlturaPuntos" value="0.5" style="width:60px"></label>
         <label class="boton campo-b">Señal del punto
           <select id="dxfSenal" class="selector"><option value="punto">Punto (depende del dibujo)</option><option value="cruz" selected>Cruz (recomendada)</option><option value="ninguna">Ninguna</option></select></label>
         <label class="boton campo-b">Tamaño de la señal
           <input type="text" id="dxfTamSenal" value="0.5" style="width:60px"></label>
+        <label class="boton check-b"><input type="checkbox" id="chkExpDib" checked> Dibujo (figuras) · .dxf</label>
+        <label class="boton check-b"><input type="checkbox" id="chkMarcoDXF" checked> Con marco y rótulo</label>
+        <label class="boton check-b"><input type="checkbox" id="chkExpCur"> Curvas de nivel · .dxf</label>
+        <label class="boton check-b"><input type="checkbox" id="chkExpPer"> Perfil longitudinal</label>
+        <label class="boton campo-b">Formato perfil
+          <select id="fmtPer" class="selector"><option value="dxf">.dxf</option><option value="csv">.csv</option></select></label>
+        <label class="boton check-b"><input type="checkbox" id="chkExpSec"> Secciones transversales</label>
+        <label class="boton campo-b">Formato secciones
+          <select id="fmtSec" class="selector"><option value="dxf">.dxf</option><option value="csv">.csv</option></select></label>
+        <button id="btnExportar" type="button" class="boton grande primario"><span class="ico-b">💾</span>Exportar<br>seleccionados</button>
         <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
         <button id="btnFormato" type="button" class="boton">Puntos formato<br>AutoCAD</button>
         <button id="btnCortesCSV" type="button" class="boton">Cortes<br>CSV</button>
       </div>
-      <div class="titulo-grupo">Exportar</div>
+      <div class="titulo-grupo">Exportar: marca lo que quieres, elige su formato y cada archivo se descarga con su extensión. Los puntos de un grupo llamado VIA salen como una polilínea en la capa VIA.</div>
     </div>
 
   </div>
@@ -341,10 +342,10 @@
 
 </div>
 
-<script src="js/core.js?v=56"></script>
-<script src="js/app.js?v=56"></script>
-<script src="js/replanteo.js?v=56"></script>
-<script src="js/ui.js?v=56"></script>
+<script src="js/core.js?v=58"></script>
+<script src="js/app.js?v=58"></script>
+<script src="js/replanteo.js?v=58"></script>
+<script src="js/ui.js?v=58"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

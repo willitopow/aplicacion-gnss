@@ -29,6 +29,9 @@
     triEliminados: new Set(),  // triángulos borrados por el usuario (claves)
     triCreados: [],    // triángulos creados por el usuario: [[{E,N},{E,N},{E,N}]]
     modoTin: null,     // null | 'borrar' | 'crear' (edición de triángulos)
+    modoEje: null,     // null | 'editar' (quitar vértices/tramos de un eje)
+    perfilRes: null,   // último perfil calculado
+    seccionesRes: null,// últimas secciones calculadas
     triTmp: [],        // puntos elegidos para crear un triángulo
     verTri: false,     // mostrar la red de triángulos
     vb: null,          // viewBox actual del mapa (coordenadas locales)
@@ -209,6 +212,7 @@
         c.union = prev ? prev.union : '';
         c.bloque = prev ? (prev.bloque || '') : '';
         c.layerDXF = prev ? (prev.layerDXF || '') : '';
+        c.comoLinea = prev ? !!prev.comoLinea : /via/i.test(c.nombre);
       }
       // Todas las capas se dibujan (los puntos se ven); el ajuste de vista ignora las de un solo punto
       c.incluir = prev ? prev.incluir : true;
@@ -367,6 +371,7 @@
         '<td>' + (r.perimetro > 0 ? r.perimetro.toFixed(2) : r.longitud > 0 ? r.longitud.toFixed(2) : '—') + '</td>' +
         '<td><input type="text" class="union" data-i="' + i + '" value="' + esc(c.union || '') +
           '" placeholder="ej: 1-2-3-4-1"' + (c.tipo === 'puntos' ? ' disabled' : '') + '></td>' +
+        '<td><input type="checkbox" class="comolinea" data-i="' + i + '"' + (c.comoLinea ? ' checked' : '') + ' title="Dibujar el grupo como polilínea"></td>' +
         '<td><input type="text" class="capadxf" data-i="' + i + '" value="' + esc(c.layerDXF || '') + '" placeholder="' + esc(c.layer || c.nombre) + '" style="width:100px"></td>' +
         '<td><input type="text" class="bloque" data-i="' + i + '" value="' + esc(c.bloque || '') + '" placeholder="ARBOL" style="width:90px"></td>' +
         '<td class="aviso">' + esc(r.aviso) + '</td>';
@@ -914,6 +919,8 @@
         const id = bajo && bajo.getAttribute ? bajo.getAttribute('data-o') : null;
         if (estado.dibujo) {
           agregarVertice(e, bajo, id);
+        } else if (estado.modoEje === 'editar') {
+          tocarVerticeEje(e);
         } else if (estado.modoTin) {
           tocarTriangulo(e, bajo, id);
         } else if (id !== null && bajo.classList.contains('pt')) {
@@ -1218,24 +1225,6 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' + g + '</svg>';
   }
 
-  function dibujarCortes() {
-    const cota = cotaDiseno();
-    if (cota === null) return avisoCortes('Escribe la cota de diseño (ej. 997.50) en el recuadro de arriba de esta sección.', true);
-    const eje = obtenerTrazo($('selEje').value);
-    if (!eje || eje.length < 2) return avisoCortes('Primero dibuja un eje en el plano (botón Dibujar eje) y elígelo en Eje.', true);
-    const S = Core.superficie(estado.puntos);
-    const paso = numeroDe('pasoCalc', 0.5), inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10);
-    const per = Core.perfilLongitudinal(S, eje, cota, paso);
-    const perfilSvg = svgPerfil(per.datos.map(d => ({ x: d.s, h: d.h })), cota,
-      'Perfil longitudinal · eje ' + $('selEje').value + ' · longitud ' + per.longitud.toFixed(2) + ' m', 800, 300);
-    const secs = Core.seccionesTransversales(S, eje, cota, inter, semi, paso);
-    const seccionesHtml = secs.map(sec => svgPerfil(sec.perfil.map(p => ({ x: p.d, h: p.h })), cota,
-      'Sección en ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²', 300, 200)).join('');
-    $('graficosCortes').innerHTML = perfilSvg + '<h3>Secciones transversales</h3><div class="grid-secciones">' + seccionesHtml + '</div>';
-    $('resumenVolumen').innerHTML = '<span class="ok">Perfil y ' + secs.length + ' secciones calculados.</span>';
-    if (window.verPanel) window.verPanel('panel-resultado');
-  }
-
   function exportarCortes() {
     const cota = cotaDiseno();
     if (cota === null) return avisoCortes('Escribe la cota de diseño.', true);
@@ -1273,63 +1262,169 @@
   }
 
   // Exportar puntos: formato elegido con letras (PNEAC, PNEAD, PNEA, PNEZD = AutoCAD)
-  function exportarPuntos() {
-    if (!$('chkExpPuntos').checked) return mostrar('Marca "Exportar puntos" para descargar los puntos.', true);
-    const pts = Core.ordenarPuntos(puntosDe(activas()));   // en orden de número, no por capas
-    if (!pts.length) return mostrar('No hay puntos activos para exportar.', true);
-    const pedido = ($('letrasSalida').value || 'PNEAC').trim().toUpperCase();
-    const esAutocad = pedido === 'PNEZD';                     // formato de AutoCAD (número,N,E,h,descripción)
-    const letras = esAutocad ? 'PNEZD' : (pedido.replace(/[^PNEACD-]/g, '') || 'PNEAC');
-    const txt = esAutocad ? Core.aFormatoAutocad(pts) : Core.puntosATexto(pts, letras, $('encabezadoSalida').checked);
-    descargar((estado.nombreBase || 'puntos') + '_' + letras + '.csv', txt, 'text/csv');
-    mostrar(pts.length + ' puntos exportados en formato ' + letras + '.');
-  }
-
   function leerNumero(id, defecto) {
     const v = Number(String($(id).value).replace(',', '.'));
     return isFinite(v) && v > 0 ? v : defecto;
   }
 
   // Script de AutoCAD con puntos, capas, números y descripciones
-  function exportarSCR() {
-    const act = activas().filter(c => c.tipo === 'puntos');
-    if (!act.length) return mostrar('Elige al menos un grupo de puntos para exportar.', true);
-    const txt = Core.generarSCR(act, {
-      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
-      senal: $('dxfSenal').value,
-      tamSenal: leerNumero('dxfTamSenal', 0.5),
-      etiquetasPuntos: $('chkDxfNumeros').checked,
-      alturasPuntos: $('chkDxfAlturas').checked,
-      descripcion: true
-    });
-    descargar(estado.nombreBase + '_puntos.scr', txt, 'text/plain');
-    mostrar('Script generado: en AutoCAD escribe SCRIPT y elige el archivo.');
+  /* ---------- perfil longitudinal y secciones transversales ---------- */
+
+  function calcularPerfilTab() {
+    const cota = cotaDiseno();
+    if (cota === null) return avisoCortes('Escribe la cota de diseño en Corte y volumen.', true);
+    const eje = obtenerTrazo($('selEje').value);
+    if (!eje || eje.length < 2) return avisoCortes('Dibuja un eje (Dibujar eje) y elígelo en Eje.', true);
+    const S = Core.superficie(estado.puntos);
+    const per = Core.perfilLongitudinal(S, eje, cota, numeroDe('pasoCalc', 0.5));
+    estado.perfilRes = { eje: $('selEje').value, cota: cota, longitud: per.longitud,
+      datos: per.datos.map(d => ({ s: d.s, h: d.h })) };
+    $('graficosCortes').innerHTML = svgPerfil(estado.perfilRes.datos.map(d => ({ x: d.s, h: d.h })), cota,
+      'Perfil longitudinal · eje ' + $('selEje').value + ' · longitud ' + per.longitud.toFixed(2) + ' m', 800, 300);
+    $('resumenVolumen').innerHTML = '<span class="ok">Perfil calculado: ' + per.longitud.toFixed(2) + ' m.</span>';
+    if (window.verPanel) window.verPanel('panel-resultado');
   }
 
-  function exportarDXF() {
-    // Opciones de exportación: puntos, figuras, números y altura en los puntos
-    const incPuntos = $('chkDxfPuntos').checked, incFig = $('chkDxfFiguras').checked;
-    const act = activas().filter(c => (c.tipo === 'puntos' ? incPuntos : incFig));
-    if (!act.length) return mostrar('Elige al menos puntos o figuras para exportar.', true);
-    const ext = Core.extension(puntosDe(act));
-    if (!ext) return mostrar('No hay puntos para exportar.', true);
-    const alt = Math.max(ext.w, ext.h, 1) / 200;   // altura de texto proporcional al dibujo
-    const curvas = $('chkCurvasDXF').checked && estado.curvas && estado.curvas.curvas.length ? estado.curvas : null;
+  function calcularSeccionesTab() {
+    const cota = cotaDiseno();
+    if (cota === null) return avisoCortes('Escribe la cota de diseño en Corte y volumen.', true);
+    const eje = obtenerTrazo($('selEje').value);
+    if (!eje || eje.length < 2) return avisoCortes('Dibuja un eje (en Perfil longitudinal) y elígelo.', true);
+    const S = Core.superficie(estado.puntos);
+    const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10);
+    const secs = Core.seccionesTransversales(S, eje, cota, inter, semi, numeroDe('pasoCalc', 0.5));
+    estado.seccionesRes = { eje: $('selEje').value, cota: cota, intervalo: inter, semi: semi, secs: secs };
+    const html = secs.map(sec => svgPerfil(sec.perfil.map(p => ({ x: p.d, h: p.h })), cota,
+      'Sección en ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²', 300, 200)).join('');
+    $('graficosCortes').innerHTML = '<h3>Secciones transversales</h3><div class="grid-secciones">' + html + '</div>';
+    $('resumenVolumen').innerHTML = '<span class="ok">' + secs.length + ' secciones calculadas cada ' + inter + ' m.</span>';
+    if (window.verPanel) window.verPanel('panel-resultado');
+  }
+
+  // Quita un vértice del eje elegido (con él se quita el tramo que lo unía)
+  function tocarVerticeEje(e) {
+    const svg = $('mapa'), o = estado.origen;
+    const eje = estado.ejes.find(t => t.nombre === $('selEje').value);
+    if (!eje) return mostrar('Solo se editan los ejes dibujados en el plano. Elige uno en Eje.', true);
+    const q = svgPunto(svg, e.clientX, e.clientY);
+    const E = q.x + o.x, N = o.y - q.y;
+    let idx = -1, dmin = escalaPx(svg) * 14;
+    eje.poly.forEach((p, i) => { const dd = Math.hypot(p.E - E, p.N - N); if (dd < dmin) { dmin = dd; idx = i; } });
+    if (idx < 0) return mostrar('Toca cerca de un vértice del eje.', true);
+    if (eje.poly.length <= 2) return mostrar('Un eje necesita al menos 2 puntos.', true);
+    eje.poly.splice(idx, 1);
+    actualizarSelectoresCortes(); pintarMapa();
+    mostrar('Vértice ' + (idx + 1) + ' quitado del eje.');
+  }
+
+  // Retroceso: quita el último punto del dibujo en curso, o el último vértice del eje elegido
+  function quitarUltimoPunto() {
+    if (estado.dibujo) {
+      if (!estado.dibujo.pts.length) return;
+      estado.dibujo.pts.pop();
+      actualizarEstadoDibujo(); pintarMapa();
+      return;
+    }
+    const eje = estado.ejes.find(t => t.nombre === $('selEje').value);
+    if (!eje || eje.poly.length <= 2) return mostrar('No hay un eje con más de 2 puntos para quitar.', true);
+    eje.poly.pop();
+    actualizarSelectoresCortes(); pintarMapa();
+    mostrar('Último punto del eje quitado.');
+  }
+
+  function cancelarEdicion() {
+    if (estado.dibujo) { estado.dibujo = null; actualizarEstadoDibujo(); pintarMapa(); mostrar('Dibujo cancelado.'); }
+    if (estado.modoEje) { estado.modoEje = null; mostrar('Edición del eje terminada.'); }
+  }
+
+  // Exportar lo marcado, cada elemento con su extensión
+  function exportarItems() {
+    const base = estado.nombreBase || 'proyecto';
+    const ext = Core.extension(puntosDe(activas())) || { w: 1, h: 1 };
+    const altTexto = Math.max(ext.w, ext.h, 1) / 200;
+    const hecho = [];
     const marco = (estado.marco.activo && $('chkMarcoDXF').checked && estado.origen) ? primitivasMarco(estado.origen) : null;
-    const txt = Core.generarDXF(act, {
-      marco: marco,
-      etiquetasPuntos: $('chkDxfNumeros').checked,
-      alturasPuntos: $('chkDxfAlturas').checked,
-      nivelesEtiq: nivelesEtiquetadosActual(),
-      etiquetasArea: $('chkEtqArea').checked,
-      alturaTexto: alt,
-      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
-      senal: $('dxfSenal').value,
-      tamSenal: leerNumero('dxfTamSenal', 0.5),
-      curvas: curvas
-    });
-    descargar(estado.nombreBase + '.dxf', txt, 'application/dxf');
-    mostrar('DXF generado con ' + act.length + ' capas.');
+    const opcPuntos = {
+      etiquetasPuntos: $('chkDxfNumeros').checked, alturasPuntos: $('chkDxfAlturas').checked,
+      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5), senal: $('dxfSenal').value,
+      tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true
+    };
+
+    if ($('chkExpPts').checked) {
+      const capasPts = activas().filter(c => c.tipo === 'puntos');
+      const pts = Core.ordenarPuntos(puntosDe(capasPts));
+      if (!pts.length) return mostrar('No hay puntos activos para exportar.', true);
+      const fmt = $('fmtPts').value;
+      if (fmt === 'scr') {
+        descargar(base + '_puntos.scr', Core.generarSCR(capasPts, opcPuntos), 'text/plain');
+        hecho.push('puntos .scr');
+      } else if (fmt === 'dxf') {
+        descargar(base + '_puntos.dxf', Core.generarDXF(capasPts, Object.assign({ marco: null, alturaTexto: altTexto,
+          nivelesEtiq: null, etiquetasArea: false }, opcPuntos)), 'application/dxf');
+        hecho.push('puntos .dxf');
+      } else {
+        const letras = ($('letrasSalida').value || 'PNEAC').trim().toUpperCase();
+        const txt = letras === 'PNEZD' ? Core.aFormatoAutocad(pts) : Core.puntosATexto(pts, letras.replace(/[^PNEACD-]/g, '') || 'PNEAC', $('encabezadoSalida').checked);
+        descargar(base + '_puntos.csv', '\uFEFF' + txt, 'text/csv;charset=utf-8');
+        hecho.push('puntos .csv');
+      }
+    }
+
+    if ($('chkExpDib').checked) {
+      const capasDib = activas().filter(c => c.tipo !== 'puntos');
+      if (!capasDib.length && !marco) return mostrar('No hay figuras ni marco para exportar en Dibujo.', true);
+      descargar(base + '_dibujo.dxf', Core.generarDXF(capasDib, { marco: marco, alturaTexto: altTexto, alturaPuntos: 0.5,
+        etiquetasPuntos: false, senal: 'ninguna' }), 'application/dxf');
+      hecho.push('dibujo .dxf');
+    }
+
+    if ($('chkExpCur').checked) {
+      if (!estado.curvas || !estado.curvas.curvas.length) return mostrar('Calcula las curvas de nivel primero (pestaña Curvas de nivel).', true);
+      descargar(base + '_curvas.dxf', Core.generarDXF([], { curvas: estado.curvas, nivelesEtiq: nivelesEtiquetadosActual(),
+        alturaTexto: altTexto }), 'application/dxf');
+      hecho.push('curvas .dxf');
+    }
+
+    if ($('chkExpPer').checked) {
+      const pr = estado.perfilRes;
+      if (!pr) return mostrar('Calcula el perfil primero (pestaña Perfil longitudinal).', true);
+      if ($('fmtPer').value === 'csv') {
+        const L = ['estacion_m,elevacion_m'].concat(pr.datos.map(d => d.s.toFixed(3) + ',' + (d.h === null ? '' : d.h.toFixed(3))));
+        descargar(base + '_perfil.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+      } else {
+        const pts = pr.datos.filter(d => d.h !== null).map(d => ({ E: d.s, N: d.h }));
+        const hs = pts.map(p => p.N);
+        const txt = [{ E: 0, N: Math.min(...hs), h: 1, texto: 'Inicio ' + pr.eje },
+                     { E: pr.longitud, N: Math.max(...hs), h: 1, texto: 'Fin ' + pr.longitud.toFixed(2) + ' m' }];
+        descargar(base + '_perfil.dxf', Core.generarDXFLineas([{ nombre: 'PERFIL', color: 3, lineas: [pts], textos: txt }]), 'application/dxf');
+      }
+      hecho.push('perfil');
+    }
+
+    if ($('chkExpSec').checked) {
+      const sr = estado.seccionesRes;
+      if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
+      if ($('fmtSec').value === 'csv') {
+        const L = ['seccion,estacion_m,distancia_m,elevacion_m,area_corte_m2,area_relleno_m2'];
+        sr.secs.forEach((sec, k) => sec.perfil.forEach(p => L.push([k + 1, sec.s.toFixed(3), p.d.toFixed(3),
+          p.h === null ? '' : p.h.toFixed(3), sec.areaCorte.toFixed(3), sec.areaRelleno.toFixed(3)].join(','))));
+        descargar(base + '_secciones.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+      } else {
+        const ancho = sr.semi * 2 + 10;
+        const lineas = [], textos = [];
+        sr.secs.forEach((sec, k) => {
+          const x0 = k * ancho;
+          const pts = sec.perfil.filter(p => p.h !== null).map(p => ({ E: x0 + p.d, N: p.h }));
+          if (pts.length >= 2) lineas.push(pts);
+          textos.push({ E: x0, N: (pts.length ? Math.min(...pts.map(p => p.N)) : 0) - 1, h: 0.5, texto: 'E ' + sec.s.toFixed(1) });
+        });
+        descargar(base + '_secciones.dxf', Core.generarDXFLineas([{ nombre: 'SECCIONES', color: 2, lineas: lineas, textos: textos }]), 'application/dxf');
+      }
+      hecho.push('secciones');
+    }
+
+    if (!hecho.length) return mostrar('Marca al menos un elemento para exportar.', true);
+    mostrar('Exportado: ' + hecho.join(', ') + '.');
   }
 
   function exportarCSV() {
@@ -1367,6 +1462,8 @@
       if (e.target.classList.contains('tipo')) {
         estado.capas[i].tipo = e.target.value;
         refrescar();
+      } else if (e.target.classList.contains('comolinea')) {
+        estado.capas[i].comoLinea = e.target.checked;
       } else if (e.target.classList.contains('capadxf')) {
         estado.capas[i].layerDXF = e.target.value.trim().replace(/\s+/g, '_').toUpperCase();
       } else if (e.target.classList.contains('bloque')) {
@@ -1421,6 +1518,14 @@
       pintarMapa();
     });
     // Tecla Suprimir borra el punto seleccionado (si no estás escribiendo en un campo)
+    document.addEventListener('keydown', e => {
+      const enCampo = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+      if (enCampo) return;
+      if (e.key === 'Enter' && estado.dibujo) { e.preventDefault(); terminarDibujo(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); cancelarEdicion(); return; }
+      if (e.key === 'Backspace' && (estado.dibujo || estado.modoEje)) { e.preventDefault(); quitarUltimoPunto(); return; }
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    });
     document.addEventListener('keydown', e => {
       if (e.key !== 'Delete' || estado.sel === null) return;
       const t = e.target.tagName;
@@ -1575,7 +1680,14 @@
       pintarMapa();
       avisoCortes(n + ' elemento(s) borrado(s): ' + elegidos.join(', ') + '.', false);
     });
-    $('btnPerfil').addEventListener('click', dibujarCortes);
+    $('btnPerfil').addEventListener('click', calcularPerfilTab);
+    $('btnSecciones').addEventListener('click', calcularSeccionesTab);
+    $('btnTerminarEje').addEventListener('click', terminarDibujo);
+    $('btnQuitarPunto').addEventListener('click', quitarUltimoPunto);
+    $('btnEditarEje').addEventListener('click', () => {
+      estado.modoEje = estado.modoEje ? null : 'editar';
+      mostrar(estado.modoEje ? 'Modo editar: toca un vértice del eje para quitarlo (así se borra el tramo).' : 'Edición del eje terminada.');
+    });
     $('btnCortesCSV').addEventListener('click', exportarCortes);
     // Marco e impresión
     ['chkMarco', 'marcoEscala', 'marcoFormato', 'marcoOrient', 'marcoCuadricula', 'marcoNorte', 'marcoEscalaGraf',
@@ -1591,14 +1703,9 @@
       mostrar('Plano guardado como SVG (ábrelo en el navegador o en AutoCAD/Inkscape).');
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
-    $('btnDXF').addEventListener('click', exportarDXF);
-    $('btnSCR').addEventListener('click', exportarSCR);
+    $('btnExportar').addEventListener('click', exportarItems);
     $('btnOrdenAplicar').addEventListener('click', procesarConOrden);
     window.linderosGetPuntos = () => estado.puntos;   // para el módulo de replanteo
-    $('btnExportarPuntos').addEventListener('click', exportarPuntos);
-    $('formatoPuntos').addEventListener('change', () => {
-      if ($('formatoPuntos').value) $('letrasSalida').value = $('formatoPuntos').value;
-    });
     $('btnCSV').addEventListener('click', exportarCSV);
 
     iniciarMapa();

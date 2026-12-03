@@ -912,6 +912,39 @@
   };
 
   // capas: [{ nombre, layer, tipo, puntos, union, bloque }] -> texto DXF (un layer por nombre común)
+  // DXF de líneas y textos por capa (perfil longitudinal y secciones transversales).
+  // capasL: [{ nombre, color, lineas: [[{E,N}, ...], ...], textos: [{E,N,h,texto}] }]
+  function generarDXFLineas(capasL) {
+    const L = [];
+    const par = (cod, val) => { L.push(String(cod)); L.push(String(val)); };
+    const num = v => Number(v).toFixed(4);
+    const usados = new Set();
+    const mapa = new Map();
+    capasL.forEach(c => mapa.set(c, nombreLayerDXF(c.nombre, usados)));
+    par(0, 'SECTION'); par(2, 'HEADER'); par(9, '$INSUNITS'); par(70, 6); par(0, 'ENDSEC');
+    par(0, 'SECTION'); par(2, 'TABLES');
+    par(0, 'TABLE'); par(2, 'LAYER'); par(70, capasL.length + 1);
+    par(0, 'LAYER'); par(2, '0'); par(70, 0); par(62, 7); par(6, 'CONTINUOUS');
+    capasL.forEach(c => { par(0, 'LAYER'); par(2, mapa.get(c)); par(70, 0); par(62, c.color || 7); par(6, 'CONTINUOUS'); });
+    par(0, 'ENDTAB'); par(0, 'ENDSEC');
+    par(0, 'SECTION'); par(2, 'ENTITIES');
+    capasL.forEach(c => {
+      const ly = mapa.get(c);
+      c.lineas.forEach(pts => {
+        if (pts.length < 2) return;
+        par(0, 'POLYLINE'); par(8, ly); par(66, 1); par(10, '0'); par(20, '0'); par(30, '0');
+        pts.forEach(p => { par(0, 'VERTEX'); par(8, ly); par(10, num(p.E)); par(20, num(p.N)); par(30, '0'); });
+        par(0, 'SEQEND'); par(8, ly);
+      });
+      (c.textos || []).forEach(t => {
+        par(0, 'TEXT'); par(8, ly); par(10, num(t.E)); par(20, num(t.N)); par(30, '0');
+        par(40, num(t.h || 1)); par(1, sinAcentos(String(t.texto)));
+      });
+    });
+    par(0, 'ENDSEC'); par(0, 'EOF');
+    return L.join('\r\n') + '\r\n';
+  }
+
   // Script de AutoCAD (.scr): crea las capas, dibuja cada punto con su señal y su texto.
   // Se ejecuta con el comando SCRIPT en cualquier dibujo (no depende de la plantilla ni de PDMODE).
   // Opciones: alturaPuntos, senal ('cruz' | 'punto' | 'ninguna'), tamSenal, etiquetasPuntos (número),
@@ -940,6 +973,12 @@
     capasPuntos.forEach(c => {
       const clave = c.layerDXF || c.layer || c.nombre;
       lineas.push('-LAYER'); lineas.push('S'); lineas.push(nombres.get(clave)); lineas.push('');
+      if (c.comoLinea && c.puntos.length >= 2) {
+        lineas.push('PLINE');
+        c.puntos.forEach(p => lineas.push(f(p.E) + ',' + f(p.N)));
+        lineas.push('');
+        return;
+      }
       c.puntos.forEach(p => {
         const E = p.E, N = p.N, Z = (p.h === null || p.h === undefined) ? 0 : p.h;
         if (o.senal === 'cruz') {
@@ -959,6 +998,8 @@
         }
       });
     });
+    // Al final, ajusta la vista a todos los puntos (si no, quedan fuera de pantalla)
+    lineas.push('ZOOM'); lineas.push('E'); lineas.push('');
     return lineas.join('\r\n') + '\r\n';
   }
 
@@ -1040,6 +1081,15 @@
     items.forEach(it => {
       const capa = it.capa, ly = it.ly, alt = o.alturaTexto;
 
+      if (capa.tipo === 'puntos' && capa.comoLinea && capa.puntos.length >= 2) {
+        // Grupo dibujado como polilínea (por ejemplo VIA): una línea por el orden de los puntos
+        par(0, 'POLYLINE'); par(8, ly); par(66, 1); par(10, '0'); par(20, '0'); par(30, '0');
+        capa.puntos.forEach(p => {
+          par(0, 'VERTEX'); par(8, ly); par(10, num(p.E)); par(20, num(p.N)); par(30, num(z(p)));
+        });
+        par(0, 'SEQEND'); par(8, ly);
+        return;
+      }
       if (capa.tipo === 'puntos') {
         capa.puntos.forEach(p => {
           if (capa.bloque) {
@@ -1344,7 +1394,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    nombreLayerDXF, generarDXF, generarSCR, generarCSV, aFormatoAutocad,
+    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 
