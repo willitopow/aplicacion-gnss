@@ -95,7 +95,7 @@ test('DXF: estructura válida, capas, polilínea cerrada y puntos', () => {
   assert.ok(dxf.includes('SEQEND'));
   assert.ok(dxf.includes('POINT'));
   assert.ok(dxf.includes('CASA'));
-  assert.ok(dxf.includes('PALMA'));
+  assert.ok(dxf.includes('PUNTOS') && !dxf.includes('PALMA'));
   assert.ok(/\r\n70\r\n1\r\n/.test(dxf), 'la polilínea debe estar marcada como cerrada');
   assert.ok(dxf.endsWith('0\r\nEOF\r\n'));
   // Cada VERTEX debe estar en la capa CASA (8 = layer)

@@ -31,6 +31,7 @@
     modoTin: null,     // null | 'borrar' | 'crear' (edición de triángulos)
     modoEje: null,     // null | 'editar' (quitar vértices/tramos de un eje)
     perfilRes: null,   // último perfil calculado
+    capasOff: new Set(), // capas apagadas en la exportación
     seccionesRes: null,// últimas secciones calculadas
     triTmp: [],        // puntos elegidos para crear un triángulo
     verTri: false,     // mostrar la red de triángulos
@@ -1338,8 +1339,35 @@
   }
 
   // Exportar lo marcado, cada elemento con su extensión
+  /* ---------- ventana de capas y exportación ---------- */
+
+  // Nombres de capa que tendrá el archivo, para mostrarlos en la ventana de capas
+  function listarCapasExport() {
+    const nombres = [];
+    const add = n => { if (n && nombres.indexOf(n) < 0) nombres.push(n); };
+    const capasPts = activas().filter(c => c.tipo === 'puntos' && c.puntos.length);
+    if (capasPts.some(c => !c.comoLinea)) ['PUNTOS', 'NUMEROS', 'DESCRIPCION', 'ALTURA'].forEach(add);
+    capasPts.filter(c => c.comoLinea).forEach(c => add(Core.nombreLayerDXF(c.layerDXF || c.layer || c.nombre, new Set())));
+    activas().filter(c => c.tipo !== 'puntos').forEach(c => add(Core.nombreLayerDXF(c.layerDXF || c.layer || c.nombre, new Set())));
+    if (estado.curvas && estado.curvas.curvas.length) ['CURVAS', 'CURVAS_TXT'].forEach(add);
+    if (estado.marco.activo) ['MARCO', 'ROTULO'].forEach(add);
+    if (estado.perfilRes) ['MARCO', 'EJES', 'PERFIL', 'COTA_DISENO', 'TEXTOS'].forEach(add);
+    if (estado.seccionesRes) ['MARCO_HOJA', 'SECCIONES', 'SECCIONES_TXT', 'TEXTOS'].forEach(add);
+    return nombres;
+  }
+
+  function renderCapasExp() {
+    const lista = listarCapasExport();
+    $('listaCapasExp').innerHTML = lista.length ? lista.map(n =>
+      '<label style="display:block;padding:4px 0"><input type="checkbox" class="capaExp" data-n="' + esc(n) + '"' +
+      (estado.capasOff.has(n) ? '' : ' checked') + '> ' + esc(n) + (estado.capasOff.has(n) ? ' <i>(apagada)</i>' : '') + '</label>').join('') :
+      '<div>No hay capas todavía. Carga puntos, figuras o calcula un perfil, curvas o secciones.</div>';
+  }
+
+  // Exportar lo marcado. Cada archivo con su extensión, y solo las capas encendidas.
   function exportarItems() {
     const base = estado.nombreBase || 'proyecto';
+    const off = estado.capasOff;
     const ext = Core.extension(puntosDe(activas())) || { w: 1, h: 1 };
     const altTexto = Math.max(ext.w, ext.h, 1) / 200;
     const hecho = [];
@@ -1347,7 +1375,7 @@
     const opcPuntos = {
       etiquetasPuntos: $('chkDxfNumeros').checked, alturasPuntos: $('chkDxfAlturas').checked,
       alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5), senal: $('dxfSenal').value,
-      tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true
+      tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true, capasOff: off
     };
 
     if ($('chkExpPts').checked) {
@@ -1374,14 +1402,14 @@
       const capasDib = activas().filter(c => c.tipo !== 'puntos');
       if (!capasDib.length && !marco) return mostrar('No hay figuras ni marco para exportar en Dibujo.', true);
       descargar(base + '_dibujo.dxf', Core.generarDXF(capasDib, { marco: marco, alturaTexto: altTexto, alturaPuntos: 0.5,
-        etiquetasPuntos: false, senal: 'ninguna' }), 'application/dxf');
+        etiquetasPuntos: false, senal: 'ninguna', capasOff: off }), 'application/dxf');
       hecho.push('dibujo .dxf');
     }
 
     if ($('chkExpCur').checked) {
       if (!estado.curvas || !estado.curvas.curvas.length) return mostrar('Calcula las curvas de nivel primero (pestaña Curvas de nivel).', true);
       descargar(base + '_curvas.dxf', Core.generarDXF([], { curvas: estado.curvas, nivelesEtiq: nivelesEtiquetadosActual(),
-        alturaTexto: altTexto }), 'application/dxf');
+        alturaTexto: altTexto, capasOff: off }), 'application/dxf');
       hecho.push('curvas .dxf');
     }
 
@@ -1392,11 +1420,10 @@
         const L = ['estacion_m,elevacion_m'].concat(pr.datos.map(d => d.s.toFixed(3) + ',' + (d.h === null ? '' : d.h.toFixed(3))));
         descargar(base + '_perfil.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
       } else {
-        const pts = pr.datos.filter(d => d.h !== null).map(d => ({ E: d.s, N: d.h }));
-        const hs = pts.map(p => p.N);
-        const txt = [{ E: 0, N: Math.min(...hs), h: 1, texto: 'Inicio ' + pr.eje },
-                     { E: pr.longitud, N: Math.max(...hs), h: 1, texto: 'Fin ' + pr.longitud.toFixed(2) + ' m' }];
-        descargar(base + '_perfil.dxf', Core.generarDXFLineas([{ nombre: 'PERFIL', color: 3, lineas: [pts], textos: txt }]), 'application/dxf');
+        descargar(base + '_perfil.dxf', Core.generarPerfilDXF({ datos: pr.datos, longitud: pr.longitud, cota: pr.cota,
+          escH: leerNumero('escPerfilH', 500), escV: leerNumero('escPerfilV', 100),
+          pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20),
+          titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje, capasOff: off }), 'application/dxf');
       }
       hecho.push('perfil');
     }
@@ -1410,21 +1437,15 @@
           p.h === null ? '' : p.h.toFixed(3), sec.areaCorte.toFixed(3), sec.areaRelleno.toFixed(3)].join(','))));
         descargar(base + '_secciones.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
       } else {
-        const ancho = sr.semi * 2 + 10;
-        const lineas = [], textos = [];
-        sr.secs.forEach((sec, k) => {
-          const x0 = k * ancho;
-          const pts = sec.perfil.filter(p => p.h !== null).map(p => ({ E: x0 + p.d, N: p.h }));
-          if (pts.length >= 2) lineas.push(pts);
-          textos.push({ E: x0, N: (pts.length ? Math.min(...pts.map(p => p.N)) : 0) - 1, h: 0.5, texto: 'E ' + sec.s.toFixed(1) });
-        });
-        descargar(base + '_secciones.dxf', Core.generarDXFLineas([{ nombre: 'SECCIONES', color: 2, lineas: lineas, textos: textos }]), 'application/dxf');
+        descargar(base + '_secciones.dxf', Core.generarSeccionesDXF({ secciones: sr.secs, semi: sr.semi, cota: sr.cota,
+          esc: leerNumero('escSecc', 200), pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo,
+          titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje, capasOff: off }), 'application/dxf');
       }
       hecho.push('secciones');
     }
 
     if (!hecho.length) return mostrar('Marca al menos un elemento para exportar.', true);
-    mostrar('Exportado: ' + hecho.join(', ') + '.');
+    mostrar('Exportado: ' + hecho.join(', ') + '. Capas apagadas: ' + off.size + '.');
   }
 
   function exportarCSV() {
@@ -1704,6 +1725,15 @@
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
     $('btnExportar').addEventListener('click', exportarItems);
+    $('btnCapasExp').addEventListener('click', () => { renderCapasExp(); if (window.verPanel) window.verPanel('panel-capasexp'); });
+    $('listaCapasExp').addEventListener('change', e => {
+      const n = e.target.getAttribute('data-n');
+      if (!n) return;
+      if (e.target.checked) estado.capasOff.delete(n); else estado.capasOff.add(n);
+      renderCapasExp();
+    });
+    $('capasTodasOn').addEventListener('click', () => { estado.capasOff.clear(); renderCapasExp(); });
+    $('capasTodasOff').addEventListener('click', () => { listarCapasExport().forEach(n => estado.capasOff.add(n)); renderCapasExp(); });
     $('btnOrdenAplicar').addEventListener('click', procesarConOrden);
     window.linderosGetPuntos = () => estado.puntos;   // para el módulo de replanteo
     $('btnCSV').addEventListener('click', exportarCSV);

@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=58">
+<link rel="manifest" href="manifest.webmanifest?v=59">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=58">
+<link rel="stylesheet" href="css/estilo.css?v=59">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 58</span>
+      <span class="version">Versión 59</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -204,6 +204,17 @@
         <label class="boton check-b"><input type="checkbox" id="chkExpSec"> Secciones transversales</label>
         <label class="boton campo-b">Formato secciones
           <select id="fmtSec" class="selector"><option value="dxf">.dxf</option><option value="csv">.csv</option></select></label>
+        <label class="boton campo-b">Escala H perfil 1:
+          <input type="text" id="escPerfilH" value="500" style="width:60px"></label>
+        <label class="boton campo-b">Escala V perfil 1:
+          <input type="text" id="escPerfilV" value="100" style="width:60px"></label>
+        <label class="boton campo-b">Escala secciones 1:
+          <input type="text" id="escSecc" value="200" style="width:60px"></label>
+        <label class="boton campo-b">Cota cada (m)
+          <input type="text" id="pasoCota" value="1" style="width:50px"></label>
+        <label class="boton campo-b">Estación cada (m)
+          <input type="text" id="pasoEst" value="20" style="width:50px"></label>
+        <button id="btnCapasExp" type="button" class="boton">Ventana<br>de capas</button>
         <button id="btnExportar" type="button" class="boton grande primario"><span class="ico-b">💾</span>Exportar<br>seleccionados</button>
         <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
         <button id="btnFormato" type="button" class="boton">Puntos formato<br>AutoCAD</button>
@@ -328,6 +339,16 @@
       <p class="ayuda">Las coordenadas de la estación son las que lee tu receptor (en el mismo sistema que el levantamiento). Si el plano de AutoCAD está en otro sistema o corrido, usa el ajuste ΔE y ΔN para alinearlo con dos puntos conocidos.</p>
     </section>
 
+    <section id="panel-capasexp" class="flotante" hidden style="width:min(92vw,360px)">
+      <header><b>Capas del archivo</b><button type="button" class="cerrar-panel">✕</button></header>
+      <p class="ayuda">Marca o desmarca cada capa. Las capas apagadas se exportan apagadas: en AutoCAD no se ven, y puedes encenderlas allí.</p>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button type="button" id="capasTodasOn">Encender todas</button>
+        <button type="button" id="capasTodasOff">Apagar todas</button>
+      </div>
+      <div id="listaCapasExp" style="max-height:50vh;overflow:auto"></div>
+    </section>
+
     <section id="panel-croquis" class="flotante ancho" hidden>
       <header><b>Figuras del croquis</b><button type="button" class="cerrar-panel">✕</button></header>
       <p class="ayuda">Una línea por figura: <code>NOMBRE / tipo / orden</code>. Tipos: <code>polilinea</code> (cerrada si repites el primero), <code>arco</code>, <code>circulo</code>, <code>linea</code>, <code>borde</code>, <code>puntos</code>.</p>
@@ -342,10 +363,10 @@
 
 </div>
 
-<script src="js/core.js?v=58"></script>
-<script src="js/app.js?v=58"></script>
-<script src="js/replanteo.js?v=58"></script>
-<script src="js/ui.js?v=58"></script>
+<script src="js/core.js?v=59"></script>
+<script src="js/app.js?v=59"></script>
+<script src="js/replanteo.js?v=59"></script>
+<script src="js/ui.js?v=59"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

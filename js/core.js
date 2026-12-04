@@ -914,7 +914,8 @@
   // capas: [{ nombre, layer, tipo, puntos, union, bloque }] -> texto DXF (un layer por nombre común)
   // DXF de líneas y textos por capa (perfil longitudinal y secciones transversales).
   // capasL: [{ nombre, color, lineas: [[{E,N}, ...], ...], textos: [{E,N,h,texto}] }]
-  function generarDXFLineas(capasL) {
+  function generarDXFLineas(capasL, opciones) {
+    const off = (opciones && opciones.capasOff) || new Set();
     const L = [];
     const par = (cod, val) => { L.push(String(cod)); L.push(String(val)); };
     const num = v => Number(v).toFixed(4);
@@ -925,7 +926,7 @@
     par(0, 'SECTION'); par(2, 'TABLES');
     par(0, 'TABLE'); par(2, 'LAYER'); par(70, capasL.length + 1);
     par(0, 'LAYER'); par(2, '0'); par(70, 0); par(62, 7); par(6, 'CONTINUOUS');
-    capasL.forEach(c => { par(0, 'LAYER'); par(2, mapa.get(c)); par(70, 0); par(62, c.color || 7); par(6, 'CONTINUOUS'); });
+    capasL.forEach(c => { par(0, 'LAYER'); par(2, mapa.get(c)); par(70, 0); par(62, off.has(mapa.get(c)) ? -(c.color || 7) : (c.color || 7)); par(6, 'CONTINUOUS'); });
     par(0, 'ENDTAB'); par(0, 'ENDSEC');
     par(0, 'SECTION'); par(2, 'ENTITIES');
     capasL.forEach(c => {
@@ -949,76 +950,163 @@
   // Se ejecuta con el comando SCRIPT en cualquier dibujo (no depende de la plantilla ni de PDMODE).
   // Opciones: alturaPuntos, senal ('cruz' | 'punto' | 'ninguna'), tamSenal, etiquetasPuntos (número),
   // alturasPuntos (altura), descripcion (código/descripción en el texto).
+  // Script de AutoCAD (.scr): mismas capas que el DXF (PUNTOS, NUMEROS, DESCRIPCION, ALTURA y las líneas).
+  // Las capas apagadas se apagan con el comando OFF.
   function generarSCR(capas, opciones) {
     const o = Object.assign({ alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5, etiquetasPuntos: true,
-                              alturasPuntos: false, descripcion: true }, opciones || {});
+                              alturasPuntos: false, descripcion: true, capasOff: null }, opciones || {});
     const f = v => Number(v).toFixed(3);
-    const usados = new Set();
-    const lineas = [];
-    lineas.push('; Linderos GNSS: puntos del levantamiento');
-    lineas.push('; Para usarlo: en AutoCAD escribe SCRIPT y elige este archivo.');
-    const capasPuntos = capas.filter(c => c.tipo === 'puntos' && c.puntos && c.puntos.length);
-    const nombres = new Map();
-    capasPuntos.forEach(c => {
-      const clave = c.layerDXF || c.layer || c.nombre;
-      if (!nombres.has(clave)) nombres.set(clave, nombreLayerDXF(clave, usados));
-    });
-    const colores = [1, 2, 3, 4, 5, 6, 7, 30, 40, 50, 60, 70, 110, 140, 170, 200, 240];
-    let k = 0;
-    nombres.forEach(nombre => {
-      lineas.push('-LAYER'); lineas.push('M'); lineas.push(nombre); lineas.push('');
-      lineas.push('-LAYER'); lineas.push('C'); lineas.push(String(colores[(k++) % colores.length])); lineas.push(nombre); lineas.push('');
-    });
-    if (o.senal === 'punto') { lineas.push('PDMODE'); lineas.push('0'); lineas.push('PDSIZE'); lineas.push(f(o.tamSenal)); }
-    capasPuntos.forEach(c => {
-      const clave = c.layerDXF || c.layer || c.nombre;
-      lineas.push('-LAYER'); lineas.push('S'); lineas.push(nombres.get(clave)); lineas.push('');
-      if (c.comoLinea && c.puntos.length >= 2) {
-        lineas.push('PLINE');
-        c.puntos.forEach(p => lineas.push(f(p.E) + ',' + f(p.N)));
-        lineas.push('');
+    const usados = new Set(['0']);
+    const off = o.capasOff || new Set();
+    const capasPts = capas.filter(c => c.tipo === 'puntos' && c.puntos && c.puntos.length);
+    const hayPuntos = capasPts.some(c => !c.comoLinea);
+    const lyPts = hayPuntos ? nombreLayerDXF('PUNTOS', usados) : null;
+    const lyNum = hayPuntos ? nombreLayerDXF('NUMEROS', usados) : null;
+    const lyDesc = hayPuntos ? nombreLayerDXF('DESCRIPCION', usados) : null;
+    const lyAlt = hayPuntos ? nombreLayerDXF('ALTURA', usados) : null;
+    const lineasCapa = new Map();
+    capasPts.filter(c => c.comoLinea).forEach(c => lineasCapa.set(c, nombreLayerDXF(c.layerDXF || c.layer || c.nombre, usados)));
+    const lin = ['; Linderos GNSS: puntos y líneas', '; Para usarlo: en AutoCAD escribe SCRIPT y elige este archivo.'];
+    const defCapa = (nombre, color) => {
+      lin.push('-LAYER'); lin.push('M'); lin.push(nombre); lin.push('');
+      lin.push('-LAYER'); lin.push('C'); lin.push(String(color)); lin.push(nombre); lin.push('');
+      if (off.has(nombre)) { lin.push('-LAYER'); lin.push('OFF'); lin.push(nombre); lin.push(''); }
+    };
+    if (hayPuntos) { defCapa(lyPts, 7); defCapa(lyNum, 2); defCapa(lyDesc, 3); defCapa(lyAlt, 4); }
+    lineasCapa.forEach(n => defCapa(n, 3));
+    let actual = null;
+    const pon = n => { if (n !== actual) { lin.push('-LAYER'); lin.push('S'); lin.push(n); lin.push(''); actual = n; } };
+    const texto = (n, x, y, s, alt) => { pon(n); lin.push('TEXT'); lin.push(f(x) + ',' + f(y)); lin.push(f(alt)); lin.push('0'); lin.push(sinAcentos(String(s))); };
+    if (o.senal === 'punto') { lin.push('PDMODE'); lin.push('0'); lin.push('PDSIZE'); lin.push(f(o.tamSenal)); }
+    capasPts.forEach(c => {
+      if (c.comoLinea) {
+        pon(lineasCapa.get(c));
+        lin.push('PLINE'); c.puntos.forEach(p => lin.push(f(p.E) + ',' + f(p.N))); lin.push('');
         return;
       }
       c.puntos.forEach(p => {
-        const E = p.E, N = p.N, Z = (p.h === null || p.h === undefined) ? 0 : p.h;
+        const Z = (p.h === null || p.h === undefined) ? 0 : p.h;
+        pon(lyPts);
         if (o.senal === 'cruz') {
           const t = o.tamSenal / 2;
-          lineas.push('LINE'); lineas.push(f(E - t) + ',' + f(N)); lineas.push(f(E + t) + ',' + f(N)); lineas.push('');
-          lineas.push('LINE'); lineas.push(f(E) + ',' + f(N - t)); lineas.push(f(E) + ',' + f(N + t)); lineas.push('');
+          lin.push('LINE'); lin.push(f(p.E - t) + ',' + f(p.N)); lin.push(f(p.E + t) + ',' + f(p.N)); lin.push('');
+          lin.push('LINE'); lin.push(f(p.E) + ',' + f(p.N - t)); lin.push(f(p.E) + ',' + f(p.N + t)); lin.push('');
         } else if (o.senal === 'punto') {
-          lineas.push('POINT'); lineas.push(f(E) + ',' + f(N) + ',' + f(Z)); lineas.push('');
+          lin.push('POINT'); lin.push(f(p.E) + ',' + f(p.N) + ',' + f(Z)); lin.push('');
         }
-        const partes = [];
-        if (o.etiquetasPuntos) partes.push(numeroPunto(p));
-        if (o.descripcion && p.codigo) partes.push(String(p.codigo).replace(/\s+/g, ' ').trim());
-        if (o.alturasPuntos) partes.push(f(Z));
-        if (partes.length) {
-          lineas.push('TEXT'); lineas.push(f(E + o.alturaPuntos * 0.5) + ',' + f(N + o.alturaPuntos * 0.5));
-          lineas.push(f(o.alturaPuntos)); lineas.push('0'); lineas.push(sinAcentos(partes.join(' ')));
-        }
+        const ha = o.alturaPuntos, x0 = p.E + ha * 0.5, y0 = p.N + ha * 0.5;
+        if (o.etiquetasPuntos) texto(lyNum, x0, y0, numeroPunto(p), ha);
+        if (o.descripcion && p.codigo) texto(lyDesc, x0, y0 - ha * 1.4, String(p.codigo).replace(/\s+/g, ' ').trim(), ha);
+        if (o.alturasPuntos) texto(lyAlt, x0, y0 - ha * 2.8, f(Z), ha);
       });
     });
-    // Al final, ajusta la vista a todos los puntos (si no, quedan fuera de pantalla)
-    lineas.push('ZOOM'); lineas.push('E'); lineas.push('');
-    return lineas.join('\r\n') + '\r\n';
+    lin.push('ZOOM'); lin.push('E'); lin.push('');
+    return lin.join('\r\n') + '\r\n';
+  }
+
+  // Hoja del perfil longitudinal: marco, ejes de cota y de abscisas, perfil, cota de diseño y títulos.
+  // La hoja se dibuja en milímetros de papel (A3 horizontal), en metros para el DXF.
+  // opc: { datos: [{s, h}], longitud, cota, escH, escV, pasoCota, pasoEst, titulo, capasOff }
+  function generarPerfilDXF(opc) {
+    const M = 0.001, W = 420, Hh = 297;
+    const escH = opc.escH > 0 ? opc.escH : 500, escV = opc.escV > 0 ? opc.escV : 100;
+    const pc = opc.pasoCota > 0 ? opc.pasoCota : 1, pe = opc.pasoEst > 0 ? opc.pasoEst : 20;
+    const hs = opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => d.h).concat([opc.cota]);
+    const hBase = Math.floor(Math.min(...hs) / pc) * pc - pc, hTop = Math.ceil(Math.max(...hs) / pc) * pc + pc;
+    const x0 = 30;
+    const altoPerfil = (hTop - hBase) * 1000 / escV;
+    const y0 = Math.max(40, (Hh - altoPerfil) / 2);         // esquina del área de perfil (mm), centrada en la hoja
+    const X = s => x0 + s * 1000 / escH;                    // mm de papel
+    const Y = h => y0 + (h - hBase) * 1000 / escV;
+    const linea = (pts) => pts.map(p => ({ E: p.E * M, N: p.N * M }));
+    const rectangulo = (a, b, cc, d) => [{ E: a * M, N: b * M }, { E: cc * M, N: b * M }, { E: cc * M, N: d * M }, { E: a * M, N: d * M }, { E: a * M, N: b * M }];
+    const st = s => { const km = Math.floor(s / 1000), m = Math.round(s - km * 1000); return km + '+' + String(m).padStart(3, '0'); };
+    const ejes = [], txtEj = [];
+    // ejes: cota (izquierda) y abscisas (abajo)
+    ejes.push(linea([{ E: x0, N: Y(hBase) }, { E: X(opc.longitud), N: Y(hBase) }]));
+    ejes.push(linea([{ E: x0, N: Y(hBase) }, { E: x0, N: Y(hTop) }]));
+    for (let h = Math.ceil(hBase / pc) * pc; h <= hTop + 1e-9; h += pc) {
+      ejes.push(linea([{ E: x0 - 2, N: Y(h) }, { E: x0, N: Y(h) }]));
+      txtEj.push({ E: (x0 - 16) * M, N: (Y(h) - 1) * M, h: 2.5 * M, texto: h.toFixed(pc < 1 ? 2 : 0) });
+    }
+    for (let s = 0; s <= opc.longitud + 1e-9; s += pe) {
+      ejes.push(linea([{ E: X(s), N: Y(hBase) }, { E: X(s), N: Y(hBase) - 2 }]));
+      txtEj.push({ E: (X(s) - 6) * M, N: (Y(hBase) - 7) * M, h: 2.5 * M, texto: st(s) });
+    }
+    const perfil = linea(opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => ({ E: X(d.s), N: Y(d.h) })));
+    const cotaLin = linea([{ E: x0, N: Y(opc.cota) }, { E: X(opc.longitud), N: Y(opc.cota) }]);
+    const titulos = [
+      { E: 20 * M, N: 272 * M, h: 5 * M, texto: opc.titulo || 'PERFIL LONGITUDINAL' },
+      { E: 20 * M, N: 262 * M, h: 3 * M, texto: 'Escala H 1:' + escH + '   Escala V 1:' + escV + '   Longitud ' + opc.longitud.toFixed(2) + ' m   Cota de diseño ' + opc.cota.toFixed(2) + ' m' },
+      { E: x0 * M, N: (Y(hTop) + 6) * M, h: 3 * M, texto: 'ELEVACIÓN (m)' },
+      { E: (X(opc.longitud) - 30) * M, N: (Y(hBase) - 16) * M, h: 3 * M, texto: 'ABSCISA (m)' }
+    ];
+    if (X(opc.longitud) > W - 20) titulos.push({ E: 20 * M, N: 254 * M, h: 3 * M, texto: 'AVISO: el perfil no cabe en una hoja A3 a esta escala. Usa una escala menor (ej. 1:1000).' });
+    return generarDXFLineas([
+      { nombre: 'MARCO', color: 7, lineas: [rectangulo(0, 0, W, Hh), rectangulo(10, 10, W - 10, Hh - 10)], textos: [] },
+      { nombre: 'EJES', color: 8, lineas: ejes, textos: txtEj },
+      { nombre: 'PERFIL', color: 3, lineas: [perfil], textos: [] },
+      { nombre: 'COTA_DISENO', color: 1, lineas: [cotaLin], textos: [{ E: (X(opc.longitud) + 2) * M, N: (Y(opc.cota) - 1) * M, h: 2.5 * M, texto: 'COTA ' + opc.cota.toFixed(2) }] },
+      { nombre: 'TEXTOS', color: 7, lineas: [], textos: titulos }
+    ], { capasOff: opc.capasOff });
+  }
+
+  // Hoja de secciones transversales: una sección por recuadro, en filas, con su escala.
+  // opc: { secciones: [{s, perfil:[{d,h}], areaCorte, areaRelleno}], semi, esc, pasoCota, cota, capasOff }
+  function generarSeccionesDXF(opc) {
+    const M = 0.001, W = 420, esc = opc.esc > 0 ? opc.esc : 200, pc = opc.pasoCota > 0 ? opc.pasoCota : 1;
+    const anchoMM = 2 * opc.semi * 1000 / esc + 30;
+    const capasMarco = [], capasSec = [], capasTxt = [];
+    let fila = { y: 287, alto: 0 }, x = 15, yTop = 287;
+    opc.secciones.forEach(sec => {
+      const hs = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => p.h).concat([opc.cota]);
+      if (!hs.length) return;
+      const hB = Math.floor(Math.min(...hs) / pc) * pc - pc, hT = Math.ceil(Math.max(...hs) / pc) * pc + pc;
+      const altoMM = (hT - hB) * 1000 / esc + 30;
+      if (x + anchoMM > W - 15) { x = 15; yTop = yTop - fila.alto - 15; fila = { y: yTop, alto: 0 }; }
+      const ox = x + 15, oy = yTop - altoMM;          // origen del recuadro (mm)
+      const X = d => ox + (d + opc.semi) * 1000 / esc, Y = h => oy + (h - hB) * 1000 / esc;
+      const R = (a, b, cc, d) => [{ E: a * M, N: b * M }, { E: cc * M, N: b * M }, { E: cc * M, N: d * M }, { E: a * M, N: d * M }, { E: a * M, N: b * M }];
+      capasMarco.push(R(x, yTop - altoMM - 4, x + anchoMM, yTop));
+      capasSec.push(sec.perfil.filter(p => p.h !== null).map(p => ({ E: X(p.d) * M, N: Y(p.h) * M })));
+      capasSec.push([{ E: X(-opc.semi) * M, N: Y(opc.cota) * M }, { E: X(opc.semi) * M, N: Y(opc.cota) * M }]);
+      capasSec.push([{ E: X(0) * M, N: Y(hB) * M }, { E: X(0) * M, N: Y(hB) * M + 0.0005 }]);   // eje del trazo
+      capasTxt.push({ E: (ox) * M, N: (yTop + 3) * M, h: 2.5 * M, texto: 'E ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²' });
+      fila.alto = Math.max(fila.alto, altoMM + 12);
+      x += anchoMM + 15;
+    });
+    return generarDXFLineas([
+      { nombre: 'MARCO_HOJA', color: 7, lineas: capasMarco, textos: [] },
+      { nombre: 'SECCIONES', color: 3, lineas: capasSec.filter(l => Array.isArray(l) && l.length >= 2), textos: [] },
+      { nombre: 'SECCIONES_TXT', color: 2, lineas: [], textos: capasTxt },
+      { nombre: 'TEXTOS', color: 7, lineas: [], textos: [{ E: 15 * M, N: 292 * M, h: 4 * M, texto: opc.titulo || 'SECCIONES TRANSVERSALES' }, { E: 15 * M, N: 288 * M, h: 2.5 * M, texto: 'Escala 1:' + esc + '   Cada ' + opc.intervalo + ' m   Ancho a cada lado ' + opc.semi + ' m' }] }
+    ], { capasOff: opc.capasOff });
   }
 
   function generarDXF(capas, opciones) {
-    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5 }, opciones || {});
+    const o = Object.assign({ etiquetasPuntos: true, alturasPuntos: false, descripcion: true, etiquetasArea: true, alturaTexto: 1, alturaPuntos: 0.5, senal: 'cruz', tamSenal: 0.5, capasOff: null }, opciones || {});
     const out = [];
     const par = (codigo, valor) => { out.push(String(codigo), String(valor)); };
     const num = v => Number(v).toFixed(4);
     const z = p => (p.h === null || p.h === undefined ? 0 : p.h);
 
     const usados = new Set(['0']);
-    const mapaCapa = new Map();   // nombre de layer -> { ly, color }
+    const mapaCapa = new Map();   // clave -> { ly, color }
+    const off = o.capasOff || new Set();   // capas apagadas (se escriben con color negativo)
+    // Los puntos van a una sola capa PUNTOS; números, descripciones y alturas tienen su propia capa
+    const hayPuntos = capas.some(c => c.tipo === 'puntos' && !c.comoLinea && c.puntos && c.puntos.length);
+    const claveDe = c => (c.tipo === 'puntos' && !c.comoLinea && !c.layerDXF) ? '__pts' : (c.layerDXF || c.layer || c.nombre);
+    if (hayPuntos) {
+      [['__pts', 'PUNTOS', 7], ['__num', 'NUMEROS', 2], ['__desc', 'DESCRIPCION', 3], ['__alt', 'ALTURA', 4]]
+        .forEach(([k, n, col]) => mapaCapa.set(k, { ly: nombreLayerDXF(n, usados), color: col }));
+    }
     capas.forEach(c => {
-      const clave = c.layerDXF || c.layer || c.nombre;
+      const clave = claveDe(c);
       if (!mapaCapa.has(clave)) {
         mapaCapa.set(clave, { ly: nombreLayerDXF(clave, usados), color: PALETA[mapaCapa.size % PALETA.length] });
       }
     });
-    const items = capas.map(c => ({ capa: c, ly: mapaCapa.get(c.layerDXF || c.layer || c.nombre).ly }));
+    const items = capas.map(c => ({ capa: c, ly: mapaCapa.get(claveDe(c)).ly }));
     let lyCurvas = null, lyTxt = null;
     if (o.curvas && o.curvas.curvas && o.curvas.curvas.length) {
       lyCurvas = nombreLayerDXF('CURVAS', usados);
@@ -1052,7 +1140,7 @@
     par(0, 'TABLE'); par(2, 'LAYER'); par(70, mapaCapa.size + 1);
     par(0, 'LAYER'); par(2, '0'); par(70, 0); par(62, 7); par(6, 'CONTINUOUS');
     mapaCapa.forEach(v => {
-      par(0, 'LAYER'); par(2, v.ly); par(70, 0); par(62, v.color); par(6, 'CONTINUOUS');
+      par(0, 'LAYER'); par(2, v.ly); par(70, 0); par(62, off.has(v.ly) ? -v.color : v.color); par(6, 'CONTINUOUS');
     });
     par(0, 'ENDTAB');
     par(0, 'ENDSEC');
@@ -1102,11 +1190,12 @@
           } else if (o.senal === 'punto') {
             par(0, 'POINT'); par(8, ly); par(10, num(p.E)); par(20, num(p.N)); par(30, num(z(p)));
           }
-          // Etiqueta: número, altura o ambos (según lo elegido en Exportar)
-          const partes = [];
-          if (o.etiquetasPuntos) partes.push(numeroPunto(p));
-          if (o.alturasPuntos) partes.push(z(p).toFixed(2));
-          if (partes.length) texto(ly, p.E + o.alturaPuntos * 0.5, p.N + o.alturaPuntos * 0.5, partes.join(' '), o.alturaPuntos);
+          // Textos del punto, cada uno en su capa: número (NUMEROS), descripción (DESCRIPCION), altura (ALTURA)
+          const lyN = mapaCapa.get('__num').ly, lyD = mapaCapa.get('__desc').ly, lyA = mapaCapa.get('__alt').ly;
+          const ha = o.alturaPuntos, x0 = p.E + ha * 0.5, y0 = p.N + ha * 0.5;
+          if (o.etiquetasPuntos) texto(lyN, x0, y0, numeroPunto(p), ha);
+          if (o.descripcion !== false && p.codigo) texto(lyD, x0, y0 - ha * 1.4, String(p.codigo).replace(/\s+/g, ' ').trim(), ha);
+          if (o.alturasPuntos) texto(lyA, x0, y0 - ha * 2.8, z(p).toFixed(2), ha);
         });
         return;
       }
@@ -1394,7 +1483,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarCSV, aFormatoAutocad,
+    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 
