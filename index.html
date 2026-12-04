@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=59">
+<link rel="manifest" href="manifest.webmanifest?v=61">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=59">
+<link rel="stylesheet" href="css/estilo.css?v=61">
 </head>
 <body>
 <div class="app">
@@ -20,7 +20,6 @@
   <!-- ===== Pestañas (arriba, como en AutoCAD) ===== -->
   <nav class="pestanas" role="tablist">
     <div class="marca"><span class="logo">◆</span> Linderos GNSS</div>
-    <button class="pestana" data-tab="inicio" type="button">Inicio</button>
     <button class="pestana" data-tab="puntos" type="button">Puntos</button>
     <button class="pestana" data-tab="croquis" type="button">Croquis</button>
     <button class="pestana" data-tab="curvas" type="button">Curvas de nivel</button>
@@ -28,10 +27,10 @@
     <button class="pestana" data-tab="perfil" type="button">Perfil longitudinal</button>
     <button class="pestana" data-tab="secciones" type="button">Secciones transversales</button>
     <button class="pestana" data-tab="marco" type="button">Marco y rótulo</button>
-    <button class="pestana" data-tab="exportar" type="button">Exportar</button>
+    <button class="pestana" data-tab="capas" type="button">Capas</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 59</span>
+      <span class="version">Versión 61</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -59,6 +58,7 @@
 
     <div class="grupo" data-tab="puntos" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <button type="button" class="boton grande" data-panel="panel-puntos"><span class="ico-b">📍</span>Lista de<br>puntos</button>
         <button id="btnRestaurar" type="button" class="boton grande"><span class="ico-b">↩️</span>Restaurar<br>borrados</button>
         <label class="boton check-b"><input type="checkbox" id="chkQuitar"> Agrupar ZV1→ZV</label>
@@ -68,6 +68,7 @@
 
     <div class="grupo" data-tab="croquis" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <button type="button" class="boton grande" data-panel="panel-croquis"><span class="ico-b">✏️</span>Escribir<br>figuras</button>
         <button type="button" class="boton grande" data-panel="panel-capas"><span class="ico-b">🗂️</span>Ver<br>capas</button>
         <button id="btnQuitarFiguras" type="button" class="boton grande peligro"><span class="ico-b">🗑️</span>Quitar<br>figuras</button>
@@ -77,6 +78,7 @@
 
     <div class="grupo" data-tab="curvas" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <label class="boton campo-b">Equidistancia (m)
           <input type="text" id="equi" inputmode="decimal" value="1"></label>
         <button type="button" class="boton eq" data-eq="0.1">0.1</button>
@@ -105,6 +107,7 @@
 
     <div class="grupo" data-tab="volumen" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <button id="btnDibujarZona" type="button" class="boton grande primario"><span class="ico-b">⬚</span>Dibujar<br>zona</button>
         <button id="btnDeshacerVertice" type="button" class="boton">Deshacer<br>punto</button>
         <button id="btnVerCoords" type="button" class="boton">Ver<br>coordenadas</button>
@@ -126,6 +129,7 @@
 
     <div class="grupo" data-tab="perfil" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <button id="btnDibujarEje" type="button" class="boton grande primario"><span class="ico-b">📏</span>Dibujar<br>eje</button>
         <label class="boton campo-b">Eje
           <select id="selEje" class="selector"></select></label>
@@ -139,6 +143,7 @@
 
     <div class="grupo" data-tab="secciones" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <label class="boton campo-b">Secciones cada (m)
           <input type="text" id="intervaloSec" inputmode="decimal" value="5"></label>
         <label class="boton campo-b">Ancho a cada lado (m)
@@ -150,6 +155,7 @@
 
     <div class="grupo" data-tab="marco" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <label class="boton check-b"><input type="checkbox" id="chkMarco"> Activar marco</label>
         <label class="boton campo-b">Escala 1:
           <input type="text" id="marcoEscala" inputmode="numeric" value="500"></label>
@@ -174,53 +180,19 @@
 
     <div class="grupo" data-tab="replanteo" hidden>
       <div class="botones">
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">💾</span>Exportar</button>
         <button type="button" class="boton grande primario" data-panel="panel-replanteo"><span class="ico-b">📐</span>Abrir<br>replanteo</button>
       </div>
       <div class="titulo-grupo">Replanteo: sube un plano de AutoCAD (DXF), elige un punto y mira distancia y rumbo desde tu estación</div>
     </div>
 
-    <div class="grupo" data-tab="exportar" hidden>
+    <div class="grupo" data-tab="capas" hidden>
       <div class="botones">
-        <label class="boton check-b"><input type="checkbox" id="chkExpPts" checked> Puntos</label>
-        <label class="boton campo-b">Formato puntos
-          <select id="fmtPts" class="selector"><option value="scr">Script AutoCAD (.scr)</option><option value="dxf">DXF</option><option value="csv">CSV</option></select></label>
-        <label class="boton campo-b">Orden columnas CSV
-          <input type="text" id="letrasSalida" value="PNEAC" style="width:90px"></label>
-        <label class="boton check-b"><input type="checkbox" id="encabezadoSalida"> CSV con encabezado</label>
-        <label class="boton check-b"><input type="checkbox" id="chkDxfNumeros" checked> Números en puntos</label>
-        <label class="boton check-b"><input type="checkbox" id="chkDxfAlturas"> Altura en puntos</label>
-        <label class="boton campo-b">Altura del texto
-          <input type="text" id="dxfAlturaPuntos" value="0.5" style="width:60px"></label>
-        <label class="boton campo-b">Señal del punto
-          <select id="dxfSenal" class="selector"><option value="punto">Punto (depende del dibujo)</option><option value="cruz" selected>Cruz (recomendada)</option><option value="ninguna">Ninguna</option></select></label>
-        <label class="boton campo-b">Tamaño de la señal
-          <input type="text" id="dxfTamSenal" value="0.5" style="width:60px"></label>
-        <label class="boton check-b"><input type="checkbox" id="chkExpDib" checked> Dibujo (figuras) · .dxf</label>
-        <label class="boton check-b"><input type="checkbox" id="chkMarcoDXF" checked> Con marco y rótulo</label>
-        <label class="boton check-b"><input type="checkbox" id="chkExpCur"> Curvas de nivel · .dxf</label>
-        <label class="boton check-b"><input type="checkbox" id="chkExpPer"> Perfil longitudinal</label>
-        <label class="boton campo-b">Formato perfil
-          <select id="fmtPer" class="selector"><option value="dxf">.dxf</option><option value="csv">.csv</option></select></label>
-        <label class="boton check-b"><input type="checkbox" id="chkExpSec"> Secciones transversales</label>
-        <label class="boton campo-b">Formato secciones
-          <select id="fmtSec" class="selector"><option value="dxf">.dxf</option><option value="csv">.csv</option></select></label>
-        <label class="boton campo-b">Escala H perfil 1:
-          <input type="text" id="escPerfilH" value="500" style="width:60px"></label>
-        <label class="boton campo-b">Escala V perfil 1:
-          <input type="text" id="escPerfilV" value="100" style="width:60px"></label>
-        <label class="boton campo-b">Escala secciones 1:
-          <input type="text" id="escSecc" value="200" style="width:60px"></label>
-        <label class="boton campo-b">Cota cada (m)
-          <input type="text" id="pasoCota" value="1" style="width:50px"></label>
-        <label class="boton campo-b">Estación cada (m)
-          <input type="text" id="pasoEst" value="20" style="width:50px"></label>
-        <button id="btnCapasExp" type="button" class="boton">Ventana<br>de capas</button>
-        <button id="btnExportar" type="button" class="boton grande primario"><span class="ico-b">💾</span>Exportar<br>seleccionados</button>
-        <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
-        <button id="btnFormato" type="button" class="boton">Puntos formato<br>AutoCAD</button>
-        <button id="btnCortesCSV" type="button" class="boton">Cortes<br>CSV</button>
+        <button id="capasTodasOn" type="button" class="boton">Encender<br>todas</button>
+        <button id="capasTodasOff" type="button" class="boton">Apagar<br>todas</button>
       </div>
-      <div class="titulo-grupo">Exportar: marca lo que quieres, elige su formato y cada archivo se descarga con su extensión. Los puntos de un grupo llamado VIA salen como una polilínea en la capa VIA.</div>
+      <div class="titulo-grupo">Capas del dibujo: apaga las que no quieres ver. Al exportar se incluyen todas en un solo dibujo; las apagadas quedan apagadas.</div>
+      <div id="listaCapasExp" style="padding:6px 10px;max-height:58vh;overflow:auto"></div>
     </div>
 
   </div>
@@ -339,14 +311,57 @@
       <p class="ayuda">Las coordenadas de la estación son las que lee tu receptor (en el mismo sistema que el levantamiento). Si el plano de AutoCAD está en otro sistema o corrido, usa el ajuste ΔE y ΔN para alinearlo con dos puntos conocidos.</p>
     </section>
 
-    <section id="panel-capasexp" class="flotante" hidden style="width:min(92vw,360px)">
-      <header><b>Capas del archivo</b><button type="button" class="cerrar-panel">✕</button></header>
-      <p class="ayuda">Marca o desmarca cada capa. Las capas apagadas se exportan apagadas: en AutoCAD no se ven, y puedes encenderlas allí.</p>
-      <div style="display:flex;gap:6px;margin-bottom:6px">
-        <button type="button" id="capasTodasOn">Encender todas</button>
-        <button type="button" id="capasTodasOff">Apagar todas</button>
+
+    <section id="panel-exportar" class="flotante" hidden style="width:min(96vw,640px)">
+      <header><b>Exportar</b><button type="button" class="cerrar-panel">✕</button></header>
+      <p class="ayuda">Un solo dibujo con todas las capas. Las capas apagadas (pestaña Capas) quedan apagadas en el archivo.</p>
+      <div class="rejilla">
+        <label class="campo"><input type="checkbox" id="chkMarcoDXF" checked> Con marco y rótulo</label>
+        <label class="campo"><input type="checkbox" id="chkDxfNumeros" checked> Números en puntos</label>
+        <label class="campo"><input type="checkbox" id="chkDxfAlturas"> Altura en puntos</label>
+        <label class="campo">Altura del texto de puntos <input type="text" id="dxfAlturaPuntos" value="0.5"></label>
+        <label class="campo">Señal del punto
+          <select id="dxfSenal"><option value="punto">Punto (depende del dibujo)</option><option value="cruz" selected>Cruz (recomendada)</option><option value="ninguna">Ninguna</option></select></label>
+        <label class="campo">Tamaño de la señal <input type="text" id="dxfTamSenal" value="0.5"></label>
       </div>
-      <div id="listaCapasExp" style="max-height:50vh;overflow:auto"></div>
+      <h4>Perfil longitudinal</h4>
+      <div class="rejilla">
+        <label class="campo"><input type="checkbox" id="chkIncPerfil"> Incluir perfil en el dibujo</label>
+        <label class="campo">Insertar en E <input type="text" id="insPerfilE" value="0"></label>
+        <label class="campo">Insertar en N <input type="text" id="insPerfilN" value="0"></label>
+        <label class="campo">Escala H 1:<input type="text" id="escPerfilH" value="500"></label>
+        <label class="campo">Escala V 1:<input type="text" id="escPerfilV" value="100"></label>
+      </div>
+      <h4>Secciones transversales</h4>
+      <div class="rejilla">
+        <label class="campo"><input type="checkbox" id="chkIncSecc"> Incluir secciones en el dibujo</label>
+        <label class="campo">Insertar en E <input type="text" id="insSeccE" value="0"></label>
+        <label class="campo">Insertar en N <input type="text" id="insSeccN" value="0"></label>
+        <label class="campo">Escala 1:<input type="text" id="escSecc" value="200"></label>
+      </div>
+      <h4>Cotas y estaciones</h4>
+      <div class="rejilla">
+        <label class="campo">Tamaño de hoja en el dibujo (×) <input type="text" id="factorHoja" value="1"></label>
+        <label class="campo">Cota cada (m) <input type="text" id="pasoCota" value="1"></label>
+        <label class="campo">Estación cada (m) <input type="text" id="pasoEst" value="20"></label>
+      </div>
+      <div class="botones" style="margin-top:8px">
+        <button id="btnExpDibujo" type="button" class="boton grande primario">Dibujo completo<br>(.dxf)</button>
+        <button id="btnExpScr" type="button" class="boton">Puntos<br>(.scr)</button>
+      </div>
+      <h4>Tablas (CSV)</h4>
+      <div class="rejilla">
+        <label class="campo">Orden columnas puntos <input type="text" id="letrasSalida" value="PNEAC"></label>
+        <label class="campo"><input type="checkbox" id="encabezadoSalida"> Con encabezado</label>
+      </div>
+      <div class="botones">
+        <button id="btnExpPuntosCSV" type="button" class="boton">Puntos<br>CSV</button>
+        <button id="btnExpPerCSV" type="button" class="boton">Perfil<br>CSV</button>
+        <button id="btnExpSecCSV" type="button" class="boton">Secciones<br>CSV</button>
+        <button id="btnCSV" type="button" class="boton">Resultados<br>CSV</button>
+        <button id="btnFormato" type="button" class="boton">Puntos formato<br>AutoCAD</button>
+        <button id="btnCortesCSV" type="button" class="boton">Cortes<br>CSV</button>
+      </div>
     </section>
 
     <section id="panel-croquis" class="flotante ancho" hidden>
@@ -363,10 +378,10 @@
 
 </div>
 
-<script src="js/core.js?v=59"></script>
-<script src="js/app.js?v=59"></script>
-<script src="js/replanteo.js?v=59"></script>
-<script src="js/ui.js?v=59"></script>
+<script src="js/core.js?v=61"></script>
+<script src="js/app.js?v=61"></script>
+<script src="js/replanteo.js?v=61"></script>
+<script src="js/ui.js?v=61"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

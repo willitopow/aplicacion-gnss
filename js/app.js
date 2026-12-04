@@ -1280,6 +1280,8 @@
     const per = Core.perfilLongitudinal(S, eje, cota, numeroDe('pasoCalc', 0.5));
     estado.perfilRes = { eje: $('selEje').value, cota: cota, longitud: per.longitud,
       datos: per.datos.map(d => ({ s: d.s, h: d.h })) };
+    const lim = limitesPuntos();
+    if (lim) { $('insPerfilE').value = (lim.maxE + 30).toFixed(3); $('insPerfilN').value = lim.minN.toFixed(3); }
     $('graficosCortes').innerHTML = svgPerfil(estado.perfilRes.datos.map(d => ({ x: d.s, h: d.h })), cota,
       'Perfil longitudinal · eje ' + $('selEje').value + ' · longitud ' + per.longitud.toFixed(2) + ' m', 800, 300);
     $('resumenVolumen').innerHTML = '<span class="ok">Perfil calculado: ' + per.longitud.toFixed(2) + ' m.</span>';
@@ -1295,6 +1297,8 @@
     const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10);
     const secs = Core.seccionesTransversales(S, eje, cota, inter, semi, numeroDe('pasoCalc', 0.5));
     estado.seccionesRes = { eje: $('selEje').value, cota: cota, intervalo: inter, semi: semi, secs: secs };
+    const limS = limitesPuntos();
+    if (limS) { $('insSeccE').value = (limS.maxE + 30).toFixed(3); $('insSeccN').value = (limS.minN - 120).toFixed(3); }
     const html = secs.map(sec => svgPerfil(sec.perfil.map(p => ({ x: p.d, h: p.h })), cota,
       'Sección en ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²', 300, 200)).join('');
     $('graficosCortes').innerHTML = '<h3>Secciones transversales</h3><div class="grid-secciones">' + html + '</div>';
@@ -1342,6 +1346,10 @@
   /* ---------- ventana de capas y exportación ---------- */
 
   // Nombres de capa que tendrá el archivo, para mostrarlos en la ventana de capas
+  // Exportar lo marcado. Cada archivo con su extensión, y solo las capas encendidas.
+  /* ---------- capas y exportación (un solo dibujo) ---------- */
+
+  // Nombres de capa del dibujo (para la pestaña Capas)
   function listarCapasExport() {
     const nombres = [];
     const add = n => { if (n && nombres.indexOf(n) < 0) nombres.push(n); };
@@ -1351,8 +1359,8 @@
     activas().filter(c => c.tipo !== 'puntos').forEach(c => add(Core.nombreLayerDXF(c.layerDXF || c.layer || c.nombre, new Set())));
     if (estado.curvas && estado.curvas.curvas.length) ['CURVAS', 'CURVAS_TXT'].forEach(add);
     if (estado.marco.activo) ['MARCO', 'ROTULO'].forEach(add);
-    if (estado.perfilRes) ['MARCO', 'EJES', 'PERFIL', 'COTA_DISENO', 'TEXTOS'].forEach(add);
-    if (estado.seccionesRes) ['MARCO_HOJA', 'SECCIONES', 'SECCIONES_TXT', 'TEXTOS'].forEach(add);
+    if (estado.perfilRes) ['PERFIL_MARCO', 'PERFIL_EJES', 'PERFIL', 'PERFIL_COTA', 'PERFIL_TEXTOS'].forEach(add);
+    if (estado.seccionesRes) ['SECC_MARCO', 'SECC_LINEAS', 'SECC_TEXTOS', 'SECC_TITULO'].forEach(add);
     return nombres;
   }
 
@@ -1361,91 +1369,89 @@
     $('listaCapasExp').innerHTML = lista.length ? lista.map(n =>
       '<label style="display:block;padding:4px 0"><input type="checkbox" class="capaExp" data-n="' + esc(n) + '"' +
       (estado.capasOff.has(n) ? '' : ' checked') + '> ' + esc(n) + (estado.capasOff.has(n) ? ' <i>(apagada)</i>' : '') + '</label>').join('') :
-      '<div>No hay capas todavía. Carga puntos, figuras o calcula un perfil, curvas o secciones.</div>';
+      '<div>Todavía no hay capas. Carga puntos, figuras, o calcula curvas, perfil o secciones.</div>';
   }
 
-  // Exportar lo marcado. Cada archivo con su extensión, y solo las capas encendidas.
-  function exportarItems() {
+  function limitesPuntos() {
+    const ps = puntosDe(activas());
+    if (!ps.length) return null;
+    return { minE: Math.min(...ps.map(p => p.E)), maxE: Math.max(...ps.map(p => p.E)),
+             minN: Math.min(...ps.map(p => p.N)), maxN: Math.max(...ps.map(p => p.N)) };
+  }
+
+  // Dibujo completo: puntos, figuras, curvas, marco, perfil y secciones, todo en un solo DXF
+  function exportarDibujoCompleto() {
     const base = estado.nombreBase || 'proyecto';
     const off = estado.capasOff;
     const ext = Core.extension(puntosDe(activas())) || { w: 1, h: 1 };
     const altTexto = Math.max(ext.w, ext.h, 1) / 200;
-    const hecho = [];
-    const marco = (estado.marco.activo && $('chkMarcoDXF').checked && estado.origen) ? primitivasMarco(estado.origen) : null;
-    const opcPuntos = {
-      etiquetasPuntos: $('chkDxfNumeros').checked, alturasPuntos: $('chkDxfAlturas').checked,
-      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5), senal: $('dxfSenal').value,
-      tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true, capasOff: off
-    };
-
-    if ($('chkExpPts').checked) {
-      const capasPts = activas().filter(c => c.tipo === 'puntos');
-      const pts = Core.ordenarPuntos(puntosDe(capasPts));
-      if (!pts.length) return mostrar('No hay puntos activos para exportar.', true);
-      const fmt = $('fmtPts').value;
-      if (fmt === 'scr') {
-        descargar(base + '_puntos.scr', Core.generarSCR(capasPts, opcPuntos), 'text/plain');
-        hecho.push('puntos .scr');
-      } else if (fmt === 'dxf') {
-        descargar(base + '_puntos.dxf', Core.generarDXF(capasPts, Object.assign({ marco: null, alturaTexto: altTexto,
-          nivelesEtiq: null, etiquetasArea: false }, opcPuntos)), 'application/dxf');
-        hecho.push('puntos .dxf');
-      } else {
-        const letras = ($('letrasSalida').value || 'PNEAC').trim().toUpperCase();
-        const txt = letras === 'PNEZD' ? Core.aFormatoAutocad(pts) : Core.puntosATexto(pts, letras.replace(/[^PNEACD-]/g, '') || 'PNEAC', $('encabezadoSalida').checked);
-        descargar(base + '_puntos.csv', '\uFEFF' + txt, 'text/csv;charset=utf-8');
-        hecho.push('puntos .csv');
-      }
-    }
-
-    if ($('chkExpDib').checked) {
-      const capasDib = activas().filter(c => c.tipo !== 'puntos');
-      if (!capasDib.length && !marco) return mostrar('No hay figuras ni marco para exportar en Dibujo.', true);
-      descargar(base + '_dibujo.dxf', Core.generarDXF(capasDib, { marco: marco, alturaTexto: altTexto, alturaPuntos: 0.5,
-        etiquetasPuntos: false, senal: 'ninguna', capasOff: off }), 'application/dxf');
-      hecho.push('dibujo .dxf');
-    }
-
-    if ($('chkExpCur').checked) {
-      if (!estado.curvas || !estado.curvas.curvas.length) return mostrar('Calcula las curvas de nivel primero (pestaña Curvas de nivel).', true);
-      descargar(base + '_curvas.dxf', Core.generarDXF([], { curvas: estado.curvas, nivelesEtiq: nivelesEtiquetadosActual(),
-        alturaTexto: altTexto, capasOff: off }), 'application/dxf');
-      hecho.push('curvas .dxf');
-    }
-
-    if ($('chkExpPer').checked) {
+    const capas = activas();
+    const extras = [];
+    if ($('chkIncPerfil').checked) {
       const pr = estado.perfilRes;
       if (!pr) return mostrar('Calcula el perfil primero (pestaña Perfil longitudinal).', true);
-      if ($('fmtPer').value === 'csv') {
-        const L = ['estacion_m,elevacion_m'].concat(pr.datos.map(d => d.s.toFixed(3) + ',' + (d.h === null ? '' : d.h.toFixed(3))));
-        descargar(base + '_perfil.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
-      } else {
-        descargar(base + '_perfil.dxf', Core.generarPerfilDXF({ datos: pr.datos, longitud: pr.longitud, cota: pr.cota,
-          escH: leerNumero('escPerfilH', 500), escV: leerNumero('escPerfilV', 100),
-          pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20),
-          titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje, capasOff: off }), 'application/dxf');
-      }
-      hecho.push('perfil');
+      const cap = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: pr.cota,
+        escH: leerNumero('escPerfilH', 500), escV: leerNumero('escPerfilV', 100),
+        pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20), titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje, factor: leerNumero('factorHoja', 1) });
+      const dx = leerNumero('insPerfilE', 0), dy = leerNumero('insPerfilN', 0);
+      cap.forEach(c => { c.dx = dx; c.dy = dy; extras.push(c); });
     }
-
-    if ($('chkExpSec').checked) {
+    if ($('chkIncSecc').checked) {
       const sr = estado.seccionesRes;
       if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
-      if ($('fmtSec').value === 'csv') {
-        const L = ['seccion,estacion_m,distancia_m,elevacion_m,area_corte_m2,area_relleno_m2'];
-        sr.secs.forEach((sec, k) => sec.perfil.forEach(p => L.push([k + 1, sec.s.toFixed(3), p.d.toFixed(3),
-          p.h === null ? '' : p.h.toFixed(3), sec.areaCorte.toFixed(3), sec.areaRelleno.toFixed(3)].join(','))));
-        descargar(base + '_secciones.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
-      } else {
-        descargar(base + '_secciones.dxf', Core.generarSeccionesDXF({ secciones: sr.secs, semi: sr.semi, cota: sr.cota,
-          esc: leerNumero('escSecc', 200), pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo,
-          titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje, capasOff: off }), 'application/dxf');
-      }
-      hecho.push('secciones');
+      const cap = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: sr.cota, esc: leerNumero('escSecc', 200),
+        pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo, titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje, factor: leerNumero('factorHoja', 1) });
+      const dx = leerNumero('insSeccE', 0), dy = leerNumero('insSeccN', 0);
+      cap.forEach(c => { c.dx = dx; c.dy = dy; extras.push(c); });
     }
+    const marco = (estado.marco.activo && $('chkMarcoDXF').checked && estado.origen) ? primitivasMarco(estado.origen) : null;
+    if (!capas.length && !extras.length && !marco && !(estado.curvas && estado.curvas.curvas.length)) {
+      return mostrar('No hay nada que exportar todavía.', true);
+    }
+    const txt = Core.generarDXF(capas, {
+      marco: marco, alturaTexto: altTexto, etiquetasPuntos: $('chkDxfNumeros').checked,
+      alturasPuntos: $('chkDxfAlturas').checked, alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
+      senal: $('dxfSenal').value, tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true,
+      curvas: estado.curvas && estado.curvas.curvas.length ? estado.curvas : null,
+      nivelesEtiq: nivelesEtiquetadosActual(), etiquetasArea: false, capasOff: off, extras: extras
+    });
+    descargar(base + '_dibujo.dxf', txt, 'application/dxf');
+    mostrar('Dibujo completo exportado con ' + listarCapasExport().length + ' capas (' + off.size + ' apagadas).');
+  }
 
-    if (!hecho.length) return mostrar('Marca al menos un elemento para exportar.', true);
-    mostrar('Exportado: ' + hecho.join(', ') + '. Capas apagadas: ' + off.size + '.');
+  function exportarScrPuntos() {
+    const capasPts = activas().filter(c => c.tipo === 'puntos');
+    if (!capasPts.length) return mostrar('No hay puntos activos.', true);
+    descargar(estado.nombreBase + '_puntos.scr', Core.generarSCR(capasPts, {
+      etiquetasPuntos: $('chkDxfNumeros').checked, alturasPuntos: $('chkDxfAlturas').checked,
+      alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5), senal: $('dxfSenal').value,
+      tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true, capasOff: estado.capasOff }), 'text/plain');
+    mostrar('Script de puntos exportado.');
+  }
+
+  function exportarPuntosCSV() {
+    const pts = Core.ordenarPuntos(puntosDe(activas()));
+    if (!pts.length) return mostrar('No hay puntos activos.', true);
+    const letras = ($('letrasSalida').value || 'PNEAC').trim().toUpperCase();
+    const txt = letras === 'PNEZD' ? Core.aFormatoAutocad(pts) : Core.puntosATexto(pts, letras.replace(/[^PNEACD-]/g, '') || 'PNEAC', $('encabezadoSalida').checked);
+    descargar(estado.nombreBase + '_puntos.csv', '\uFEFF' + txt, 'text/csv;charset=utf-8');
+    mostrar(pts.length + ' puntos exportados en CSV.');
+  }
+
+  function exportarPerfilCSV() {
+    const pr = estado.perfilRes;
+    if (!pr) return mostrar('Calcula el perfil primero.', true);
+    const L = ['estacion_m,elevacion_m'].concat(pr.datos.map(d => d.s.toFixed(3) + ',' + (d.h === null ? '' : d.h.toFixed(3))));
+    descargar(estado.nombreBase + '_perfil.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+  }
+
+  function exportarSeccionesCSV() {
+    const sr = estado.seccionesRes;
+    if (!sr) return mostrar('Calcula las secciones primero.', true);
+    const L = ['seccion,estacion_m,distancia_m,elevacion_m,area_corte_m2,area_relleno_m2'];
+    sr.secs.forEach((sec, k) => sec.perfil.forEach(p => L.push([k + 1, sec.s.toFixed(3), p.d.toFixed(3),
+      p.h === null ? '' : p.h.toFixed(3), sec.areaCorte.toFixed(3), sec.areaRelleno.toFixed(3)].join(','))));
+    descargar(estado.nombreBase + '_secciones.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
   }
 
   function exportarCSV() {
@@ -1724,8 +1730,12 @@
       mostrar('Plano guardado como SVG (ábrelo en el navegador o en AutoCAD/Inkscape).');
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
-    $('btnExportar').addEventListener('click', exportarItems);
-    $('btnCapasExp').addEventListener('click', () => { renderCapasExp(); if (window.verPanel) window.verPanel('panel-capasexp'); });
+    $('btnExpDibujo').addEventListener('click', exportarDibujoCompleto);
+    $('btnExpScr').addEventListener('click', exportarScrPuntos);
+    $('btnExpPuntosCSV').addEventListener('click', exportarPuntosCSV);
+    $('btnExpPerCSV').addEventListener('click', exportarPerfilCSV);
+    $('btnExpSecCSV').addEventListener('click', exportarSeccionesCSV);
+    document.querySelector('.pestana[data-tab="capas"]').addEventListener('click', renderCapasExp);
     $('listaCapasExp').addEventListener('change', e => {
       const n = e.target.getAttribute('data-n');
       if (!n) return;

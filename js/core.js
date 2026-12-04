@@ -1007,8 +1007,8 @@
   // Hoja del perfil longitudinal: marco, ejes de cota y de abscisas, perfil, cota de diseño y títulos.
   // La hoja se dibuja en milímetros de papel (A3 horizontal), en metros para el DXF.
   // opc: { datos: [{s, h}], longitud, cota, escH, escV, pasoCota, pasoEst, titulo, capasOff }
-  function generarPerfilDXF(opc) {
-    const M = 0.001, W = 420, Hh = 297;
+  function perfilCapas(opc) {
+    const M = 0.001 * (opc.factor > 0 ? opc.factor : 1), W = 420, Hh = 297;
     const escH = opc.escH > 0 ? opc.escH : 500, escV = opc.escV > 0 ? opc.escV : 100;
     const pc = opc.pasoCota > 0 ? opc.pasoCota : 1, pe = opc.pasoEst > 0 ? opc.pasoEst : 20;
     const hs = opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => d.h).concat([opc.cota]);
@@ -1042,19 +1042,23 @@
       { E: (X(opc.longitud) - 30) * M, N: (Y(hBase) - 16) * M, h: 3 * M, texto: 'ABSCISA (m)' }
     ];
     if (X(opc.longitud) > W - 20) titulos.push({ E: 20 * M, N: 254 * M, h: 3 * M, texto: 'AVISO: el perfil no cabe en una hoja A3 a esta escala. Usa una escala menor (ej. 1:1000).' });
-    return generarDXFLineas([
-      { nombre: 'MARCO', color: 7, lineas: [rectangulo(0, 0, W, Hh), rectangulo(10, 10, W - 10, Hh - 10)], textos: [] },
-      { nombre: 'EJES', color: 8, lineas: ejes, textos: txtEj },
+    return [
+      { nombre: 'PERFIL_MARCO', color: 7, lineas: [rectangulo(0, 0, W, Hh), rectangulo(10, 10, W - 10, Hh - 10)], textos: [] },
+      { nombre: 'PERFIL_EJES', color: 8, lineas: ejes, textos: txtEj },
       { nombre: 'PERFIL', color: 3, lineas: [perfil], textos: [] },
-      { nombre: 'COTA_DISENO', color: 1, lineas: [cotaLin], textos: [{ E: (X(opc.longitud) + 2) * M, N: (Y(opc.cota) - 1) * M, h: 2.5 * M, texto: 'COTA ' + opc.cota.toFixed(2) }] },
-      { nombre: 'TEXTOS', color: 7, lineas: [], textos: titulos }
-    ], { capasOff: opc.capasOff });
+      { nombre: 'PERFIL_COTA', color: 1, lineas: [cotaLin], textos: [{ E: (X(opc.longitud) + 2) * M, N: (Y(opc.cota) - 1) * M, h: 2.5 * M, texto: 'COTA ' + opc.cota.toFixed(2) }] },
+      { nombre: 'PERFIL_TEXTOS', color: 7, lineas: [], textos: titulos }
+    ];
   }
 
   // Hoja de secciones transversales: una sección por recuadro, en filas, con su escala.
   // opc: { secciones: [{s, perfil:[{d,h}], areaCorte, areaRelleno}], semi, esc, pasoCota, cota, capasOff }
-  function generarSeccionesDXF(opc) {
-    const M = 0.001, W = 420, esc = opc.esc > 0 ? opc.esc : 200, pc = opc.pasoCota > 0 ? opc.pasoCota : 1;
+  function generarPerfilDXF(opc) {
+    return generarDXFLineas(perfilCapas(opc), { capasOff: opc.capasOff });
+  }
+
+  function seccionesCapas(opc) {
+    const M = 0.001 * (opc.factor > 0 ? opc.factor : 1), W = 420, esc = opc.esc > 0 ? opc.esc : 200, pc = opc.pasoCota > 0 ? opc.pasoCota : 1;
     const anchoMM = 2 * opc.semi * 1000 / esc + 30;
     const capasMarco = [], capasSec = [], capasTxt = [];
     let fila = { y: 287, alto: 0 }, x = 15, yTop = 287;
@@ -1075,12 +1079,15 @@
       fila.alto = Math.max(fila.alto, altoMM + 12);
       x += anchoMM + 15;
     });
-    return generarDXFLineas([
-      { nombre: 'MARCO_HOJA', color: 7, lineas: capasMarco, textos: [] },
-      { nombre: 'SECCIONES', color: 3, lineas: capasSec.filter(l => Array.isArray(l) && l.length >= 2), textos: [] },
-      { nombre: 'SECCIONES_TXT', color: 2, lineas: [], textos: capasTxt },
-      { nombre: 'TEXTOS', color: 7, lineas: [], textos: [{ E: 15 * M, N: 292 * M, h: 4 * M, texto: opc.titulo || 'SECCIONES TRANSVERSALES' }, { E: 15 * M, N: 288 * M, h: 2.5 * M, texto: 'Escala 1:' + esc + '   Cada ' + opc.intervalo + ' m   Ancho a cada lado ' + opc.semi + ' m' }] }
-    ], { capasOff: opc.capasOff });
+    return [
+      { nombre: 'SECC_MARCO', color: 7, lineas: capasMarco, textos: [] },
+      { nombre: 'SECC_LINEAS', color: 3, lineas: capasSec.filter(l => Array.isArray(l) && l.length >= 2), textos: [] },
+      { nombre: 'SECC_TEXTOS', color: 2, lineas: [], textos: capasTxt },
+      { nombre: 'SECC_TITULO', color: 7, lineas: [], textos: [{ E: 15 * M, N: 292 * M, h: 4 * M, texto: opc.titulo || 'SECCIONES TRANSVERSALES' }, { E: 15 * M, N: 288 * M, h: 2.5 * M, texto: 'Escala 1:' + esc + '   Cada ' + opc.intervalo + ' m   Ancho a cada lado ' + opc.semi + ' m' }] }
+    ];
+  }
+  function generarSeccionesDXF(opc) {
+    return generarDXFLineas(seccionesCapas(opc), { capasOff: opc.capasOff });
   }
 
   function generarDXF(capas, opciones) {
@@ -1121,6 +1128,8 @@
       mapaCapa.set('__marco', { ly: lyM, color: 7 });
       mapaCapa.set('__rotulo', { ly: lyR, color: 3 });
     }
+    // Capas extra (perfil longitudinal, secciones transversales): van dentro del mismo dibujo
+    (o.extras || []).forEach(ex => mapaCapa.set('__ex:' + ex.nombre, { ly: nombreLayerDXF(ex.nombre, usados), color: ex.color || 7 }));
 
     const texto = (ly, x, y, s, alt) => {
       par(0, 'TEXT'); par(8, ly); par(10, num(x)); par(20, num(y)); par(30, '0');
@@ -1260,6 +1269,17 @@
       });
     }
 
+    (o.extras || []).forEach(ex => {
+      const ly = mapaCapa.get('__ex:' + ex.nombre).ly;
+      const dx = ex.dx || 0, dy = ex.dy || 0;
+      (ex.lineas || []).forEach(pts => {
+        if (!pts || pts.length < 2) return;
+        par(0, 'POLYLINE'); par(8, ly); par(66, 1); par(10, '0'); par(20, '0'); par(30, '0');
+        pts.forEach(p => { par(0, 'VERTEX'); par(8, ly); par(10, num(p.E + dx)); par(20, num(p.N + dy)); par(30, '0'); });
+        par(0, 'SEQEND'); par(8, ly);
+      });
+      (ex.textos || []).forEach(t => texto(ly, t.E + dx, t.N + dy, t.texto, t.h || 0.0025));
+    });
     if (o.marco) {
       o.marco.L.forEach(l => {
         const ly = l[4] === 'ROTULO' ? lyR : lyM;
@@ -1483,7 +1503,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, generarCSV, aFormatoAutocad,
+    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 
