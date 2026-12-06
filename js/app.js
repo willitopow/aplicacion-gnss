@@ -1383,9 +1383,9 @@
     if (!razante && cotaCte === null) return avisoCortes('Dibuja la razante en Perfil longitudinal (o escribe la cota de diseño).', true);
     const cotaFn = razante ? (s => Core.alturaEnAbscisa(razante, s)) : cotaCte;
     const S = Core.superficie(estado.puntos);
-    const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10), banca = numeroDe('anchoBanca', 8);
-    const secs = Core.seccionesTransversales(S, eje, cotaFn, inter, semi, numeroDe('pasoCalc', 0.5), banca);
-    estado.seccionesRes = { eje: $('selEje').value, cota: cotaCte, razante: razante, intervalo: inter, semi: semi, banca: banca, secs: secs };
+    const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10), banca = numeroDe('anchoBanca', 6), talud = numeroDe('taludSec', 1.5);
+    const secs = Core.seccionesTransversales(S, eje, cotaFn, inter, semi, numeroDe('pasoCalc', 0.5), banca, talud);
+    estado.seccionesRes = { eje: $('selEje').value, cota: cotaCte, razante: razante, intervalo: inter, semi: semi, banca: banca, talud: talud, secs: secs };
     const html = secs.map(sec => {
       const datosSec = sec.perfil.filter(p => p.h !== null);
       const cotaSec = sec.cota !== null && sec.cota !== undefined ? sec.cota : (datosSec.length ? datosSec.reduce((t, p) => t + p.h, 0) / datosSec.length : 0);

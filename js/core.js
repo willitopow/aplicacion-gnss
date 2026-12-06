@@ -1096,14 +1096,18 @@
     const k = opc.factor > 0 ? opc.factor : 1, M = 0.001 * k;
     const esc = opc.esc > 0 ? opc.esc : 200, pc = opc.pasoCota > 0 ? opc.pasoCota : 1;
     const paso = 1;                                              // abscisas cada 1 m a lado y lado
-    const W = 420, ALT = 2.5, FILA = 8;
+    const W = 420, ALT = 1.8, FILA = 7;
     const anchoMM = 2 * opc.semi * 1000 / esc + 30;
+    // separación de las abscisas: la mínima que deja los textos sin encimarse (≥ 12 mm de papel)
+    let stepAbs = 1; while (stepAbs * 1000 / esc < 12) stepAbs += 1;
+    const pasoAbs = (opc.pasoAbs > 0 && opc.pasoAbs * 1000 / esc >= 12) ? opc.pasoAbs : stepAbs;
     const ML = {}; const add = (n, linea) => { (ML[n] = ML[n] || []).push(linea); };
     const txt = [];
     let x = 15, yTop = 285, alturaFila = 0;
     opc.secciones.forEach(sec => {
       const cotaSec = (sec.cota !== undefined && sec.cota !== null) ? sec.cota : (opc.cota === undefined ? null : opc.cota);
-      const hs = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => p.h).concat(cotaSec !== null ? [cotaSec] : []);
+      const dis = sec.diseno ? sec.diseno.filter(p => p.h !== null) : [];
+      const hs = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => p.h).concat(dis.map(p => p.h)).concat(cotaSec !== null ? [cotaSec] : []);
       if (!hs.length) return;
       const hB = Math.floor(Math.min(...hs) / pc) * pc - pc, hT = Math.ceil(Math.max(...hs) / pc) * pc + pc;
       const altoGrafico = (hT - hB) * 1000 / esc;
@@ -1118,12 +1122,12 @@
       for (let h = Math.ceil(hB / pc) * pc; h <= hT + 1e-9; h += pc) add('SECC_MALLA', [P(X(-opc.semi), Y(h)), P(X(opc.semi), Y(h))]);
       // eje, cota de diseño y terreno
       add('SECC_EJE', [P(X(0), Y(hB)), P(X(0), Y(hT))]);
-      if (sec.banca) {
-        const bb = sec.banca / 2;
-        [-bb, bb].forEach(dd => add('SECC_BANCA', [P(X(dd), Y(hB)), P(X(dd), Y(hT))]));
-        txt.push({ E: (X(-bb) + 1) * M, N: (oy + 3.5 * FILA) * M, h: ALT * M, texto: 'BANCA ' + sec.banca.toFixed(2) + ' m' });
+      if (sec.banca && cotaSec !== null) {
+        txt.push({ E: (X(-sec.banca / 2) + 0.5) * M, N: (Y(cotaSec) + 2) * M, h: ALT * M, texto: 'BANCA ' + sec.banca.toFixed(2) + ' m' });
+        if (sec.talud) txt.push({ E: (X(sec.banca / 2) + 0.5) * M, N: (Y(cotaSec) - 6) * M, h: ALT * M, texto: 'TALUD ' + sec.talud.toFixed(2) + ':1' });
       }
-      if (cotaSec !== null) add('SECC_DISENO', [P(X(-opc.semi), Y(cotaSec)), P(X(opc.semi), Y(cotaSec))]);
+      if (dis.length >= 2) add('SECC_DISENO', dis.map(p => P(X(p.d), Y(p.h))));
+      else if (cotaSec !== null) add('SECC_DISENO', [P(X(-opc.semi), Y(cotaSec)), P(X(opc.semi), Y(cotaSec))]);
       const pts = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => P(X(p.d), Y(p.h)));
       if (pts.length >= 2) add('SECC_TERRENO', pts);
       // abscisas y tabla (terreno y diseño en cada abscisa)
@@ -1131,7 +1135,7 @@
       add('SECC_TABLA', [P(X(-opc.semi), yAbs + FILA / 2), P(X(opc.semi), yAbs + FILA / 2)]);
       add('SECC_TABLA', [P(X(-opc.semi), yTer + FILA / 2), P(X(opc.semi), yTer + FILA / 2)]);
       add('SECC_TABLA', [P(X(-opc.semi), yDis + FILA / 2), P(X(opc.semi), yDis + FILA / 2)]);
-      for (let d = -opc.semi; d <= opc.semi + 1e-9; d += paso) {
+      for (let d = -opc.semi; d <= opc.semi + 1e-9; d += pasoAbs) {
         const ht = (() => { const v = sec.perfil.filter(p => p.h !== null); if (!v.length) return null;
           for (let i = 0; i < v.length - 1; i++) if (d >= v[i].d && d <= v[i + 1].d) return v[i].h + (v[i + 1].h - v[i].h) * (d - v[i].d) / (v[i + 1].d - v[i].d || 1);
           return null; })();
@@ -1517,7 +1521,7 @@
   }
 
   // Secciones transversales perpendiculares al eje, cada "intervalo" metros, a ambos lados "semi" metros
-  function seccionesTransversales(superf, linea, cota, intervalo, semi, paso, banca) {
+  function seccionesTransversales(superf, linea, cota, intervalo, semi, paso, banca, talud) {
     const inter = intervalo > 0 ? intervalo : 5;
     const p = paso > 0 ? paso : 0.5;
     const L = longitudLinea(linea);
@@ -1533,14 +1537,18 @@
         const E = q.E + d * nE, N = q.N + d * nN;
         perfil.push({ d: d, E: E, N: N, h: superf.alturaEn(E, N) });
       }
+      // Diseño: plataforma de la banca a la cota de la razante, y taludes que bajan (o suben) hacia afuera
+      const B2 = banca > 0 ? banca / 2 : 0;
+      const tal = talud > 0 ? talud : 0;
+      const Dm = d => (cotaS === null || cotaS === undefined) ? null : cotaS - (tal > 0 ? Math.max(0, Math.abs(d) - B2) / tal : 0);
+      const diseno = perfil.map(p => ({ d: p.d, h: Dm(p.d) }));
       let areaCorte = 0, areaRelleno = 0;
-      const B2 = banca > 0 ? banca / 2 : Infinity;
-      const perfilArea = perfil.filter(p => Math.abs(p.d) <= B2 + 1e-9);
-      for (let i = 0; i < perfilArea.length - 1; i++) {
-        const a = perfilArea[i], b = perfilArea[i + 1];
+      for (let i = 0; i < perfil.length - 1; i++) {
+        const a = perfil[i], b = perfil[i + 1];
         if (a.h === null || b.h === null) continue;
-        if (cotaS === null || cotaS === undefined) continue;
-        const za = a.h - cotaS, zb = b.h - cotaS;
+        const da = Dm(a.d), db = Dm(b.d);
+        if (da === null || db === null) continue;
+        const za = a.h - da, zb = b.h - db;
         const ancho = b.d - a.d;
         if (za >= 0 && zb >= 0) areaCorte += (za + zb) / 2 * ancho;
         else if (za <= 0 && zb <= 0) areaRelleno += (-za - zb) / 2 * ancho;
@@ -1552,7 +1560,7 @@
           else { areaRelleno += (-za) / 2 * ancho1; areaCorte += zb / 2 * ancho2; }
         }
       }
-      return { s: s, E: q.E, N: q.N, cota: cotaS, banca: banca > 0 ? banca : null, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
+      return { s: s, E: q.E, N: q.N, cota: cotaS, banca: banca > 0 ? banca : null, talud: tal > 0 ? tal : null, diseno: diseno, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
     });
   }
 
