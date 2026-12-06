@@ -1562,8 +1562,9 @@
       [1, -1].forEach(sg => {
         if (cotaS === null || cotaS === undefined || tal <= 0) { lados[sg] = null; return; }
         const tb = terrAt(sg * B2);
-        const corte = tb !== null && tb >= cotaS;
-        lados[sg] = { sl: corte ? 1 : -1, parado: false, previo: tb === null ? null : tb - cotaS };
+        if (tb === null) { lados[sg] = null; return; }   // sin terreno medido en el borde de la banca: no hay talud
+        const corte = tb >= cotaS;
+        lados[sg] = { sl: corte ? 1 : -1, parado: false, previo: tb - cotaS };
       });
       // Se recorre de adentro hacia afuera (por distancia al eje) para que el talud pare al tocar el terreno
       const orden = perfil.map((p, i) => i).sort((i, j) => Math.abs(perfil[i].d) - Math.abs(perfil[j].d));
@@ -1575,7 +1576,7 @@
         const ad = Math.abs(p.d);
         if (tal <= 0 || ad <= B2 + 1e-9) return { d: p.d, h: cotaS };
         const sg = p.d >= 0 ? 1 : -1, st = lados[sg];
-        if (!st || st.parado) return { d: p.d, h: null };
+        if (!st || st.parado || p.h === null) return { d: p.d, h: null };   // ya tocó el terreno o no hay terreno
         const dd = cotaS + st.sl * (ad - B2) / tal;
         if (p.h !== null) {
           const dif = p.h - dd;
