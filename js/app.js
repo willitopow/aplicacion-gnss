@@ -1032,6 +1032,7 @@
     estado.dibujo = null;
     actualizarEstadoDibujo();
     actualizarSelectoresCortes();
+    if (d.tipo === 'eje') $('selEje').value = nombre;   // el eje recién dibujado queda elegido
     pintarMapa();
     mostrar(nombre + ' guardada.');
     if (d.tipo === 'zona') mostrarCoordenadas(nombre);
@@ -1324,7 +1325,10 @@
     estado.perfilRes = { eje: $('selEje').value, cota: cotaDiseno(), longitud: per.longitud,
       datos: per.datos.map(d => ({ s: d.s, h: d.h })) };
     renderPerfilTab();
-    $('resumenVolumen').innerHTML = '<span class="ok">Perfil calculado: ' + per.longitud.toFixed(2) + ' m.</span>';
+    const sos = Core.puntosSospechosos(estado.puntos, eje, 5, 1).sort((x, y) => Math.abs(y.diferencia) - Math.abs(x.diferencia)).slice(0, 5);
+    const avisoSos = sos.length ? '<br><b>Revisa estos puntos cerca del eje (su altura se sale de la de sus vecinos):</b> ' +
+      sos.map(p => esc(p.nombre) + ' h=' + p.h.toFixed(2) + ' (vecinos ' + p.vecinos.toFixed(2) + ')').join(' · ') : '';
+    $('resumenVolumen').innerHTML = '<span class="ok">Perfil del eje <b>' + esc($('selEje').value) + '</b> calculado: ' + per.longitud.toFixed(2) + ' m.</span>' + avisoSos;
     if (window.verPanel) window.verPanel('panel-resultado');
   }
 
@@ -1379,9 +1383,9 @@
     if (!razante && cotaCte === null) return avisoCortes('Dibuja la razante en Perfil longitudinal (o escribe la cota de diseño).', true);
     const cotaFn = razante ? (s => Core.alturaEnAbscisa(razante, s)) : cotaCte;
     const S = Core.superficie(estado.puntos);
-    const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10);
-    const secs = Core.seccionesTransversales(S, eje, cotaFn, inter, semi, numeroDe('pasoCalc', 0.5));
-    estado.seccionesRes = { eje: $('selEje').value, cota: cotaCte, razante: razante, intervalo: inter, semi: semi, secs: secs };
+    const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10), banca = numeroDe('anchoBanca', 8);
+    const secs = Core.seccionesTransversales(S, eje, cotaFn, inter, semi, numeroDe('pasoCalc', 0.5), banca);
+    estado.seccionesRes = { eje: $('selEje').value, cota: cotaCte, razante: razante, intervalo: inter, semi: semi, banca: banca, secs: secs };
     const html = secs.map(sec => {
       const datosSec = sec.perfil.filter(p => p.h !== null);
       const cotaSec = sec.cota !== null && sec.cota !== undefined ? sec.cota : (datosSec.length ? datosSec.reduce((t, p) => t + p.h, 0) / datosSec.length : 0);
@@ -1568,7 +1572,7 @@
     } else if (que === 'secciones') {
       const sr = estado.seccionesRes;
       if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
-      const capas = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: sr.cota, esc: leerNumero('escSecc', 200),
+      const capas = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: sr.cota, esc: leerNumero('escSecc', 200), banca: sr.banca,
         pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo, factor: leerNumero('factorHoja', 1),
         titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje });
       descargar(base + '_secciones.dxf', Core.generarDXFLineas(capas, { capasOff: off }), 'application/dxf');

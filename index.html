@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=65">
+<link rel="manifest" href="manifest.webmanifest?v=66">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=65">
+<link rel="stylesheet" href="css/estilo.css?v=66">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 65</span>
+      <span class="version">Versión 66</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -156,6 +156,8 @@
           <input type="text" id="intervaloSec" inputmode="decimal" value="5"></label>
         <label class="boton campo-b">Ancho a cada lado (m)
           <input type="text" id="semiancho" inputmode="decimal" value="10"></label>
+        <label class="boton campo-b">Ancho de banca (m)
+          <input type="text" id="anchoBanca" inputmode="decimal" value="8"></label>
         <button id="btnSecciones" type="button" class="boton grande primario"><span class="ico-b">▦</span>Calcular<br>secciones</button>
       </div>
       <div class="titulo-grupo">Secciones transversales: usa el eje elegido en Perfil longitudinal.</div>
@@ -422,10 +424,10 @@
 
 </div>
 
-<script src="js/core.js?v=65"></script>
-<script src="js/app.js?v=65"></script>
-<script src="js/replanteo.js?v=65"></script>
-<script src="js/ui.js?v=65"></script>
+<script src="js/core.js?v=66"></script>
+<script src="js/app.js?v=66"></script>
+<script src="js/replanteo.js?v=66"></script>
+<script src="js/ui.js?v=66"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

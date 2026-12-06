@@ -1118,6 +1118,11 @@
       for (let h = Math.ceil(hB / pc) * pc; h <= hT + 1e-9; h += pc) add('SECC_MALLA', [P(X(-opc.semi), Y(h)), P(X(opc.semi), Y(h))]);
       // eje, cota de diseño y terreno
       add('SECC_EJE', [P(X(0), Y(hB)), P(X(0), Y(hT))]);
+      if (sec.banca) {
+        const bb = sec.banca / 2;
+        [-bb, bb].forEach(dd => add('SECC_BANCA', [P(X(dd), Y(hB)), P(X(dd), Y(hT))]));
+        txt.push({ E: (X(-bb) + 1) * M, N: (oy + 3.5 * FILA) * M, h: ALT * M, texto: 'BANCA ' + sec.banca.toFixed(2) + ' m' });
+      }
       if (cotaSec !== null) add('SECC_DISENO', [P(X(-opc.semi), Y(cotaSec)), P(X(opc.semi), Y(cotaSec))]);
       const pts = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => P(X(p.d), Y(p.h)));
       if (pts.length >= 2) add('SECC_TERRENO', pts);
@@ -1149,6 +1154,7 @@
       { nombre: 'SECC_MARCO', color: 7, lineas: ML.SECC_MARCO || [], textos: [] },
       { nombre: 'SECC_MALLA', color: 8, lineas: ML.SECC_MALLA || [], textos: [] },
       { nombre: 'SECC_EJE', color: 2, lineas: ML.SECC_EJE || [], textos: [] },
+      { nombre: 'SECC_BANCA', color: 6, lineas: ML.SECC_BANCA || [], textos: [] },
       { nombre: 'SECC_DISENO', color: 1, lineas: ML.SECC_DISENO || [], textos: [] },
       { nombre: 'SECC_TERRENO', color: 3, lineas: ML.SECC_TERRENO || [], textos: [] },
       { nombre: 'SECC_TABLA', color: 8, lineas: ML.SECC_TABLA || [], textos: [] },
@@ -1468,6 +1474,32 @@
     return L;
   }
 
+  // Puntos cercanos al eje cuya altura se sale de la de sus vecinos (posibles errores de digitalización)
+  function puntosSospechosos(puntos, linea, corredor, umbral) {
+    const con = puntos.filter(p => p.h !== null && p.h !== undefined && isFinite(p.h));
+    const distEje = p => {
+      let dmin = Infinity;
+      for (let i = 0; i < linea.length - 1; i++) {
+        const a = linea[i], b = linea[i + 1];
+        const L2 = (b.E - a.E) ** 2 + (b.N - a.N) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((p.E - a.E) * (b.E - a.E) + (p.N - a.N) * (b.N - a.N)) / L2));
+        dmin = Math.min(dmin, Math.hypot(p.E - (a.E + t * (b.E - a.E)), p.N - (a.N + t * (b.N - a.N))));
+      }
+      return dmin;
+    };
+    const res = [];
+    con.forEach(p => {
+      if (distEje(p) > corredor) return;
+      const vecinos = con.filter(q => q !== p).map(q => ({ q: q, d: Math.hypot(q.E - p.E, q.N - p.N) }))
+        .sort((x, y) => x.d - y.d).slice(0, 4);
+      if (vecinos.length < 3) return;
+      const media = vecinos.reduce((t, v) => t + v.q.h, 0) / vecinos.length;
+      const dif = p.h - media;
+      if (Math.abs(dif) > umbral) res.push({ nombre: p.nombre, E: p.E, N: p.N, h: p.h, vecinos: media, diferencia: dif });
+    });
+    return res;
+  }
+
   // Perfil longitudinal: terreno a lo largo del eje, cada "paso" metros
   function perfilLongitudinal(superf, linea, cota, paso) {
     const p = paso > 0 ? paso : 1;
@@ -1485,7 +1517,7 @@
   }
 
   // Secciones transversales perpendiculares al eje, cada "intervalo" metros, a ambos lados "semi" metros
-  function seccionesTransversales(superf, linea, cota, intervalo, semi, paso) {
+  function seccionesTransversales(superf, linea, cota, intervalo, semi, paso, banca) {
     const inter = intervalo > 0 ? intervalo : 5;
     const p = paso > 0 ? paso : 0.5;
     const L = longitudLinea(linea);
@@ -1502,8 +1534,10 @@
         perfil.push({ d: d, E: E, N: N, h: superf.alturaEn(E, N) });
       }
       let areaCorte = 0, areaRelleno = 0;
-      for (let i = 0; i < perfil.length - 1; i++) {
-        const a = perfil[i], b = perfil[i + 1];
+      const B2 = banca > 0 ? banca / 2 : Infinity;
+      const perfilArea = perfil.filter(p => Math.abs(p.d) <= B2 + 1e-9);
+      for (let i = 0; i < perfilArea.length - 1; i++) {
+        const a = perfilArea[i], b = perfilArea[i + 1];
         if (a.h === null || b.h === null) continue;
         if (cotaS === null || cotaS === undefined) continue;
         const za = a.h - cotaS, zb = b.h - cotaS;
@@ -1518,7 +1552,7 @@
           else { areaRelleno += (-za) / 2 * ancho1; areaCorte += zb / 2 * ancho2; }
         }
       }
-      return { s: s, E: q.E, N: q.N, cota: cotaS, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
+      return { s: s, E: q.E, N: q.N, cota: cotaS, banca: banca > 0 ? banca : null, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
     });
   }
 
@@ -1581,7 +1615,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    alturaEnAbscisa, nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
+    alturaEnAbscisa, puntosSospechosos, nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 
