@@ -1454,6 +1454,42 @@
     descargar(estado.nombreBase + '_secciones.csv', '\uFEFF' + L.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
   }
 
+  // Exportar solo los datos de una pestaña (croquis, curvas, marco, perfil o secciones)
+  function exportarSoloDXF(que) {
+    const base = estado.nombreBase || 'proyecto';
+    const off = estado.capasOff;
+    const ext = Core.extension(puntosDe(activas())) || { w: 1, h: 1 };
+    const altTexto = Math.max(ext.w, ext.h, 1) / 200;
+    if (que === 'croquis') {
+      const figs = activas().filter(c => c.tipo !== 'puntos');
+      if (!figs.length) return mostrar('No hay figuras del croquis para exportar.', true);
+      descargar(base + '_croquis.dxf', Core.generarDXF(figs, { alturaTexto: altTexto, etiquetasPuntos: false, senal: 'ninguna', capasOff: off }), 'application/dxf');
+    } else if (que === 'curvas') {
+      if (!estado.curvas || !estado.curvas.curvas.length) return mostrar('Calcula las curvas de nivel primero.', true);
+      descargar(base + '_curvas.dxf', Core.generarDXF([], { curvas: estado.curvas, nivelesEtiq: nivelesEtiquetadosActual(), alturaTexto: altTexto, capasOff: off }), 'application/dxf');
+    } else if (que === 'marco') {
+      if (!estado.origen) return mostrar('Carga puntos para definir el marco.', true);
+      descargar(base + '_marco.dxf', Core.generarDXF([], { marco: primitivasMarco(estado.origen), capasOff: off }), 'application/dxf');
+    } else if (que === 'perfil') {
+      const pr = estado.perfilRes;
+      if (!pr) return mostrar('Calcula el perfil primero (pestaña Perfil longitudinal).', true);
+      const cota = cotaDiseno(); if (cota === null) return mostrar('Escribe la cota de diseño en Perfil longitudinal.', true);
+      const capas = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: cota, escH: leerNumero('escPerfilH', 500),
+        escV: leerNumero('escPerfilV', 100), pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20),
+        factor: leerNumero('factorHoja', 1), titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje });
+      descargar(base + '_perfil.dxf', Core.generarDXFLineas(capas, { capasOff: off }), 'application/dxf');
+    } else if (que === 'secciones') {
+      const sr = estado.seccionesRes;
+      if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
+      const cota = cotaDiseno(); if (cota === null) return mostrar('Escribe la cota de diseño en Perfil longitudinal.', true);
+      const capas = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: cota, esc: leerNumero('escSecc', 200),
+        pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo, factor: leerNumero('factorHoja', 1),
+        titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje });
+      descargar(base + '_secciones.dxf', Core.generarDXFLineas(capas, { capasOff: off }), 'application/dxf');
+    }
+    mostrar('Exportado: ' + que + '.');
+  }
+
   function exportarCSV() {
     const act = activas();
     if (!act.length) return mostrar('Selecciona al menos una capa.', true);
@@ -1730,12 +1766,16 @@
       mostrar('Plano guardado como SVG (ábrelo en el navegador o en AutoCAD/Inkscape).');
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
-    $('btnExpDibujo').addEventListener('click', exportarDibujoCompleto);
     $('btnExpTodo').addEventListener('click', exportarDibujoCompleto);
     $('btnExpScr').addEventListener('click', exportarScrPuntos);
-    $('btnExpPuntosCSV').addEventListener('click', exportarPuntosCSV);
+    $('btnExpCroquis').addEventListener('click', () => exportarSoloDXF('croquis'));
+    $('btnExpCurvas').addEventListener('click', () => exportarSoloDXF('curvas'));
+    $('btnExpMarco').addEventListener('click', () => exportarSoloDXF('marco'));
+    $('btnExpPerDXF').addEventListener('click', () => exportarSoloDXF('perfil'));
+    $('btnExpSecDXF').addEventListener('click', () => exportarSoloDXF('secciones'));
     $('btnExpPerCSV').addEventListener('click', exportarPerfilCSV);
     $('btnExpSecCSV').addEventListener('click', exportarSeccionesCSV);
+    $('btnExpPuntosCSV').addEventListener('click', exportarPuntosCSV);
     document.querySelector('.pestana[data-tab="capas"]').addEventListener('click', renderCapasExp);
     $('listaCapasExp').addEventListener('change', e => {
       const n = e.target.getAttribute('data-n');

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const PANELES = ['panel-puntos', 'panel-capas', 'panel-resultado', 'panel-pegar', 'panel-agregar', 'panel-croquis', 'panel-rotulo', 'panel-orden', 'panel-replanteo', 'panel-exportar'];
+  const PANELES = ['panel-puntos', 'panel-capas', 'panel-resultado', 'panel-pegar', 'panel-agregar', 'panel-croquis', 'panel-rotulo', 'panel-orden', 'panel-replanteo', 'panel-exp-puntos', 'panel-exp-croquis', 'panel-exp-curvas', 'panel-exp-volumen', 'panel-exp-perfil', 'panel-exp-secciones', 'panel-exp-marco'];
 
   function activarPestana(nombre) {
     document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b.dataset.tab === nombre));
