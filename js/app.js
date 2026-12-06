@@ -1882,6 +1882,7 @@
     $('btnExpSecCSV').addEventListener('click', exportarSeccionesCSV);
     $('btnExpPuntosCSV').addEventListener('click', exportarPuntosCSV);
     document.querySelector('.pestana[data-tab="capas"]').addEventListener('click', renderCapasExp);
+    document.querySelector('[data-panel="panel-capas-dibujo"]').addEventListener('click', renderCapasExp);
     $('listaCapasExp').addEventListener('change', e => {
       const n = e.target.getAttribute('data-n');
       if (!n) return;

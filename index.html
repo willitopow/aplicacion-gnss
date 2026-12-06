@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=67">
+<link rel="manifest" href="manifest.webmanifest?v=68">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=67">
+<link rel="stylesheet" href="css/estilo.css?v=68">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 67</span>
+      <span class="version">Versión 68</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -210,7 +210,7 @@
         <button id="capasTodasOff" type="button" class="boton">Apagar<br>todas</button>
       </div>
       <div class="titulo-grupo">Capas del dibujo: apaga las que no quieres ver. Al exportar se incluyen todas en un solo dibujo; las apagadas quedan apagadas.</div>
-      <div id="listaCapasExp" style="padding:6px 10px;max-height:58vh;overflow:auto"></div>
+      <button type="button" class="boton grande" data-panel="panel-capas-dibujo"><span class="ico-b">📋</span>Ver lista<br>de capas</button>
     </div>
 
   </div>
@@ -247,7 +247,7 @@
       </div>
     </section>
 
-    <section id="panel-capas" class="flotante ancho" hidden>
+    <section id="panel-capas" class="flotante" hidden style="width:min(92vw,520px);max-height:70vh;overflow:auto">
       <header><b>Capas</b><button type="button" class="cerrar-panel">✕</button></header>
       <div class="tabla-capas">
         <table>
@@ -412,6 +412,13 @@
       <div class="botones"><button id="btnExpMarco" type="button" class="boton grande primario">Marco y rótulo<br>(.dxf)</button></div>
     </section>
 
+    
+    <section id="panel-capas-dibujo" class="flotante" hidden style="width:min(90vw,300px)">
+      <header><b>Capas del dibujo</b><button type="button" class="cerrar-panel">✕</button></header>
+      <p class="ayuda">Marca o desmarca cada capa. Las apagadas salen apagadas en el dibujo.</p>
+      <div id="listaCapasExp" style="max-height:50vh;overflow:auto"></div>
+    </section>
+
     <section id="panel-croquis" class="flotante ancho" hidden>
       <header><b>Figuras del croquis</b><button type="button" class="cerrar-panel">✕</button></header>
       <p class="ayuda">Una línea por figura: <code>NOMBRE / tipo / orden</code>. Tipos: <code>polilinea</code> (cerrada si repites el primero), <code>arco</code>, <code>circulo</code>, <code>linea</code>, <code>borde</code>, <code>puntos</code>.</p>
@@ -426,10 +433,10 @@
 
 </div>
 
-<script src="js/core.js?v=67"></script>
-<script src="js/app.js?v=67"></script>
-<script src="js/replanteo.js?v=67"></script>
-<script src="js/ui.js?v=67"></script>
+<script src="js/core.js?v=68"></script>
+<script src="js/app.js?v=68"></script>
+<script src="js/replanteo.js?v=68"></script>
+<script src="js/ui.js?v=68"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

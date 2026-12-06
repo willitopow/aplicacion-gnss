@@ -1041,7 +1041,8 @@
     const P = (x, y) => ({ E: x * M, N: y * M });
     const linea = pts => pts.map(p => P(p[0], p[1]));
     const xFin = X(L);
-    const estaciones = []; for (let s = 0; s <= L + 1e-9; s += pe) estaciones.push(s);
+    const peDib = pe * 1000 / escH >= 14 ? pe : Math.ceil(14 * escH / 1000 / pe) * pe;   // separación mínima en papel
+    const estaciones = []; for (let s = 0; s <= L + 1e-9; s += peDib) estaciones.push(s);
     if (estaciones[estaciones.length - 1] < L - 1e-9) estaciones.push(L);
     const st = s => { const km = Math.floor(s / 1000), m = Math.round(s - km * 1000); return km + '+' + String(m).padStart(3, '0'); };
     const malla = [], marcos = [], txt = [], tabla = [], terreno = [], raz = [];
@@ -1124,7 +1125,11 @@
       add('SECC_EJE', [P(X(0), Y(hB)), P(X(0), Y(hT))]);
       if (sec.banca && cotaSec !== null) {
         txt.push({ E: (X(-sec.banca / 2) + 0.5) * M, N: (Y(cotaSec) + 2) * M, h: ALT * M, texto: 'BANCA ' + sec.banca.toFixed(2) + ' m' });
-        if (sec.talud) txt.push({ E: (X(sec.banca / 2) + 0.5) * M, N: (Y(cotaSec) - 6) * M, h: ALT * M, texto: 'TALUD ' + sec.talud.toFixed(2) + ':1' });
+        if (sec.talud) {
+          const tipo = (side) => side === 1 ? 'CORTE' : (side === -1 ? 'RELLENO' : '');
+          if (sec.lados && sec.lados.der !== null) txt.push({ E: (X(sec.banca / 2) + 1) * M, N: (Y(cotaSec) - 6) * M, h: ALT * M, texto: 'TALUD ' + sec.talud.toFixed(2) + ':1 ' + tipo(sec.lados.der) });
+          if (sec.lados && sec.lados.izq !== null) txt.push({ E: (X(-sec.banca / 2) - 14) * M, N: (Y(cotaSec) - 6) * M, h: ALT * M, texto: 'TALUD ' + sec.talud.toFixed(2) + ':1 ' + tipo(sec.lados.izq) });
+        }
       }
       if (dis.length >= 2) add('SECC_DISENO', dis.map(p => P(X(p.d), Y(p.h))));
       else if (cotaSec !== null) add('SECC_DISENO', [P(X(-opc.semi), Y(cotaSec)), P(X(opc.semi), Y(cotaSec))]);
@@ -1537,30 +1542,71 @@
         const E = q.E + d * nE, N = q.N + d * nN;
         perfil.push({ d: d, E: E, N: N, h: superf.alturaEn(E, N) });
       }
-      // Diseño: plataforma de la banca a la cota de la razante, y taludes que bajan (o suben) hacia afuera
+      // Diseño: plataforma de la banca a la cota de la razante, y a cada lado un talud
+      // que sale del borde de la banca y termina donde toca el terreno natural.
+      // Si el terreno en el borde está arriba de la razante es corte (el talud sube);
+      // si está abajo es relleno (el talud baja).
       const B2 = banca > 0 ? banca / 2 : 0;
       const tal = talud > 0 ? talud : 0;
-      const Dm = d => (cotaS === null || cotaS === undefined) ? null : cotaS - (tal > 0 ? Math.max(0, Math.abs(d) - B2) / tal : 0);
-      const diseno = perfil.map(p => ({ d: p.d, h: Dm(p.d) }));
+      const terrAt = dd => {
+        const v = perfil.filter(p => p.h !== null);
+        for (let k = 0; k < v.length - 1; k++) {
+          if (dd >= v[k].d - 1e-9 && dd <= v[k + 1].d + 1e-9) {
+            const t = v[k + 1].d === v[k].d ? 0 : (dd - v[k].d) / (v[k + 1].d - v[k].d);
+            return v[k].h + (v[k + 1].h - v[k].h) * t;
+          }
+        }
+        return null;
+      };
+      const lados = {};
+      [1, -1].forEach(sg => {
+        if (cotaS === null || cotaS === undefined || tal <= 0) { lados[sg] = null; return; }
+        const tb = terrAt(sg * B2);
+        const corte = tb !== null && tb >= cotaS;
+        lados[sg] = { sl: corte ? 1 : -1, parado: false, previo: tb === null ? null : tb - cotaS };
+      });
+      // Se recorre de adentro hacia afuera (por distancia al eje) para que el talud pare al tocar el terreno
+      const orden = perfil.map((p, i) => i).sort((i, j) => Math.abs(perfil[i].d) - Math.abs(perfil[j].d));
+      const disenoIdx = new Array(perfil.length);
+      orden.forEach(i => {
+        const p = perfil[i];
+        disenoIdx[i] = (() => {
+        if (cotaS === null || cotaS === undefined) return { d: p.d, h: null };
+        const ad = Math.abs(p.d);
+        if (tal <= 0 || ad <= B2 + 1e-9) return { d: p.d, h: cotaS };
+        const sg = p.d >= 0 ? 1 : -1, st = lados[sg];
+        if (!st || st.parado) return { d: p.d, h: null };
+        const dd = cotaS + st.sl * (ad - B2) / tal;
+        if (p.h !== null) {
+          const dif = p.h - dd;
+          if (dif !== 0) {
+            if (st.previo !== null && st.previo !== 0 && Math.sign(dif) !== Math.sign(st.previo)) st.parado = true;   // el talud toca el terreno
+            st.previo = dif;
+          }
+        }
+        return { d: p.d, h: dd };
+        })();
+      });
+      const diseno = disenoIdx;
+      const sl = { der: lados[1] ? lados[1].sl : null, izq: lados[-1] ? lados[-1].sl : null };
       let areaCorte = 0, areaRelleno = 0;
       for (let i = 0; i < perfil.length - 1; i++) {
         const a = perfil[i], b = perfil[i + 1];
         if (a.h === null || b.h === null) continue;
-        const da = Dm(a.d), db = Dm(b.d);
+        const da = diseno[i].h, db = diseno[i + 1].h;
         if (da === null || db === null) continue;
         const za = a.h - da, zb = b.h - db;
         const ancho = b.d - a.d;
         if (za >= 0 && zb >= 0) areaCorte += (za + zb) / 2 * ancho;
         else if (za <= 0 && zb <= 0) areaRelleno += (-za - zb) / 2 * ancho;
         else {
-          // cruce de la cota dentro del tramo
           const t = za / (za - zb);
-          const zc = za + (zb - za) * t, ancho1 = t * ancho, ancho2 = (1 - t) * ancho;
+          const ancho1 = t * ancho, ancho2 = (1 - t) * ancho;
           if (za > 0) { areaCorte += za / 2 * ancho1; areaRelleno += (-zb) / 2 * ancho2; }
           else { areaRelleno += (-za) / 2 * ancho1; areaCorte += zb / 2 * ancho2; }
         }
       }
-      return { s: s, E: q.E, N: q.N, cota: cotaS, banca: banca > 0 ? banca : null, talud: tal > 0 ? tal : null, diseno: diseno, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
+      return { s: s, E: q.E, N: q.N, cota: cotaS, banca: banca > 0 ? banca : null, talud: tal > 0 ? tal : null, lados: sl, diseno: diseno, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
     });
   }
 
