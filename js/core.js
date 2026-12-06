@@ -1028,60 +1028,64 @@
     const k = opc.factor > 0 ? opc.factor : 1, M = 0.001 * k;
     const escH = opc.escH > 0 ? opc.escH : 500, escV = opc.escV > 0 ? opc.escV : 100;
     const pc = opc.pasoCota > 0 ? opc.pasoCota : 1, pe = opc.pasoEst > 0 ? opc.pasoEst : 20;
-    const L = opc.longitud, cota = opc.cota;
-    const W = 420, Hh = 297, ALT = 2.5, FILA = 8;             // hoja A3, altura de texto y de fila (mm)
-    const hs = opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => d.h).concat([cota]);
+    const L = opc.longitud, cota = (opc.cota === null || opc.cota === undefined) ? null : opc.cota;
+    const razante = (opc.razante && opc.razante.length >= 2) ? opc.razante : null;
+    const W = 420, Hh = 297, ALT = 2.5, FILA = 8;
+    const hs = opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => d.h)
+      .concat(cota !== null ? [cota] : []).concat(razante ? razante.map(p => p.h) : []);
     const hBase = Math.floor(Math.min(...hs) / pc) * pc - pc, hTop = Math.ceil(Math.max(...hs) / pc) * pc + pc;
     const altoPerfil = (hTop - hBase) * 1000 / escV;
-    const x0 = 40;                                             // origen del área del perfil (mm)
-    const y0 = Math.max(90, Math.min(190, (Hh - altoPerfil) / 2 + 35));   // deja espacio para la tabla
+    const x0 = 72;
+    const y0 = Math.max(90, Math.min(190, (Hh - altoPerfil) / 2 + 35));
     const X = s => x0 + s * 1000 / escH, Y = h => y0 + (h - hBase) * 1000 / escV;
     const P = (x, y) => ({ E: x * M, N: y * M });
     const linea = pts => pts.map(p => P(p[0], p[1]));
     const xFin = X(L);
     const estaciones = []; for (let s = 0; s <= L + 1e-9; s += pe) estaciones.push(s);
+    if (estaciones[estaciones.length - 1] < L - 1e-9) estaciones.push(L);
     const st = s => { const km = Math.floor(s / 1000), m = Math.round(s - km * 1000); return km + '+' + String(m).padStart(3, '0'); };
-    const malla = [], marcos = [], txt = [], tabla = [], terreno = [];
+    const malla = [], marcos = [], txt = [], tabla = [], terreno = [], raz = [];
     marcos.push(linea([[0, 0], [W, 0], [W, Hh], [0, Hh], [0, 0]]));
     marcos.push(linea([[10, 10], [W - 10, 10], [W - 10, Hh - 10], [10, Hh - 10], [10, 10]]));
-    // malla horizontal (cotas) y vertical (abscisas)
     for (let h = Math.ceil(hBase / pc) * pc; h <= hTop + 1e-9; h += pc) {
       malla.push(linea([[x0, Y(h)], [xFin, Y(h)]]));
       txt.push({ E: (x0 - 14) * M, N: (Y(h) - 1) * M, h: ALT * M, texto: h.toFixed(pc < 1 ? 2 : 0) });
     }
     estaciones.forEach(s => malla.push(linea([[X(s), Y(hBase)], [X(s), Y(hTop)]])));
-    // línea de terreno y cota de diseño
     const pts = opc.datos.filter(d => d.h !== null && isFinite(d.h)).map(d => [X(d.s), Y(d.h)]);
     if (pts.length >= 2) terreno.push(linea(pts));
-    const cotaLinea = linea([[x0, Y(cota)], [xFin, Y(cota)]]);
-    // tabla: abscisa, cota del terreno y cota de diseño en cada estación
-    const yAbs = y0 - 14, yTer = y0 - 14 - FILA, yDis = y0 - 14 - 2 * FILA;
-    tabla.push(linea([[x0, yTer + FILA / 2], [xFin, yTer + FILA / 2]]));
-    tabla.push(linea([[x0, yDis + FILA / 2], [xFin, yDis + FILA / 2]]));
-    tabla.push(linea([[x0, yAbs + FILA / 2], [xFin, yAbs + FILA / 2]]));
-    txt.push({ E: (x0 - 36) * M, N: (yAbs - 1) * M, h: ALT * M, texto: 'ABSCISA (m)' });
-    txt.push({ E: (x0 - 36) * M, N: (yTer - 1) * M, h: ALT * M, texto: 'TERRENO (m)' });
-    txt.push({ E: (x0 - 36) * M, N: (yDis - 1) * M, h: ALT * M, texto: 'DISEÑO (m)' });
-    estaciones.forEach(s => {
-      const ht = alturaEnAbscisa(opc.datos, s);
-      txt.push({ E: (X(s) - 4) * M, N: (yAbs - 1) * M, h: ALT * M, texto: st(s) });
-      txt.push({ E: (X(s) - 4) * M, N: (yTer - 1) * M, h: ALT * M, texto: ht === null ? '-' : ht.toFixed(2) });
-      txt.push({ E: (X(s) - 4) * M, N: (yDis - 1) * M, h: ALT * M, texto: cota.toFixed(2) });
+    if (razante) raz.push(linea(razante.map(p => [X(p.s), Y(p.h)])));
+    const filas = [{ n: 'ABSCISA (m)', f: null }, { n: 'COTA TERRENO (m)', f: s => alturaEnAbscisa(opc.datos, s) }];
+    if (razante) filas.push({ n: 'COTA RAZANTE (m)', f: s => alturaEnAbscisa(razante, s) });
+    if (cota !== null) filas.push({ n: 'COTA DISEÑO (m)', f: () => cota });
+    const yFila = i => y0 - 14 - i * FILA;
+    filas.forEach((fila, i) => {
+      tabla.push(linea([[x0, yFila(i) + FILA / 2], [xFin, yFila(i) + FILA / 2]]));
+      txt.push({ E: (x0 - 4 - 0) * M, N: (yFila(i) - 1) * M, h: ALT * M, texto: '' });
+      txt.push({ E: 12 * M, N: (yFila(i) - 1) * M, h: ALT * M, texto: fila.n });
+      estaciones.forEach(s => {
+        const v = fila.f ? fila.f(s) : null;
+        txt.push({ E: (X(s) - 4) * M, N: (yFila(i) - 1) * M, h: ALT * M,
+          texto: fila.f === null ? st(s) : (v === null || v === undefined ? '-' : v.toFixed(2)) });
+      });
     });
+    tabla.push(linea([[x0, yFila(filas.length) + FILA / 2], [xFin, yFila(filas.length) + FILA / 2]]));
+    const cotaLinea = cota !== null ? [linea([[x0, Y(cota)], [xFin, Y(cota)]])] : [];
     const titulos = [
       { E: 20 * M, N: 282 * M, h: 5 * M, texto: opc.titulo || 'PERFIL LONGITUDINAL' },
-      { E: 20 * M, N: 274 * M, h: 3 * M, texto: 'Escala H 1:' + escH + '  Escala V 1:' + escV + '  Longitud ' + L.toFixed(2) + ' m  Cota de diseño ' + cota.toFixed(2) + ' m' },
-      { E: (x0 - 14) * M, N: (Y(hTop) + 4) * M, h: ALT * M, texto: 'COTA (m)' },
-      { E: (xFin - 6) * M, N: (Y(cota) + 2) * M, h: ALT * M, texto: 'DISEÑO ' + cota.toFixed(2) }
+      { E: 20 * M, N: 274 * M, h: 3 * M, texto: 'Escala H 1:' + escH + '  Escala V 1:' + escV + '  Longitud ' + L.toFixed(2) + ' m' +
+        (cota !== null ? '  Cota de diseño ' + cota.toFixed(2) + ' m' : '') + (razante ? '  Razante dibujada' : '') },
+      { E: (x0 - 14) * M, N: (Y(hTop) + 4) * M, h: ALT * M, texto: 'COTA (m)' }
     ];
     if (xFin > W - 20) titulos.push({ E: 20 * M, N: 266 * M, h: 3 * M, texto: 'AVISO: el perfil no cabe en A3 a esta escala. Usa una escala menor (ej. 1:1000).' });
     return [
       { nombre: 'PERFIL_MARCO', color: 7, lineas: marcos, textos: [] },
       { nombre: 'PERFIL_MALLA', color: 8, lineas: malla, textos: [] },
       { nombre: 'PERFIL_TERRENO', color: 3, lineas: terreno, textos: [] },
-      { nombre: 'PERFIL_DISENO', color: 1, lineas: [cotaLinea], textos: [] },
+      { nombre: 'PERFIL_RAZANTE', color: 1, lineas: raz, textos: [] },
+      { nombre: 'PERFIL_DISENO', color: 1, lineas: cotaLinea, textos: [] },
       { nombre: 'PERFIL_TABLA', color: 8, lineas: tabla, textos: [] },
-      { nombre: 'PERFIL_TEXTOS', color: 7, lineas: [], textos: txt.concat(titulos) }
+      { nombre: 'PERFIL_TEXTOS', color: 7, lineas: [], textos: txt.filter(t => t.texto !== '').concat(titulos) }
     ];
   }
 
@@ -1098,7 +1102,8 @@
     const txt = [];
     let x = 15, yTop = 285, alturaFila = 0;
     opc.secciones.forEach(sec => {
-      const hs = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => p.h).concat([opc.cota]);
+      const cotaSec = (sec.cota !== undefined && sec.cota !== null) ? sec.cota : (opc.cota === undefined ? null : opc.cota);
+      const hs = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => p.h).concat(cotaSec !== null ? [cotaSec] : []);
       if (!hs.length) return;
       const hB = Math.floor(Math.min(...hs) / pc) * pc - pc, hT = Math.ceil(Math.max(...hs) / pc) * pc + pc;
       const altoGrafico = (hT - hB) * 1000 / esc;
@@ -1113,7 +1118,7 @@
       for (let h = Math.ceil(hB / pc) * pc; h <= hT + 1e-9; h += pc) add('SECC_MALLA', [P(X(-opc.semi), Y(h)), P(X(opc.semi), Y(h))]);
       // eje, cota de diseño y terreno
       add('SECC_EJE', [P(X(0), Y(hB)), P(X(0), Y(hT))]);
-      add('SECC_DISENO', [P(X(-opc.semi), Y(opc.cota)), P(X(opc.semi), Y(opc.cota))]);
+      if (cotaSec !== null) add('SECC_DISENO', [P(X(-opc.semi), Y(cotaSec)), P(X(opc.semi), Y(cotaSec))]);
       const pts = sec.perfil.filter(p => p.h !== null && isFinite(p.h)).map(p => P(X(p.d), Y(p.h)));
       if (pts.length >= 2) add('SECC_TERRENO', pts);
       // abscisas y tabla (terreno y diseño en cada abscisa)
@@ -1128,18 +1133,18 @@
         add('SECC_TABLA', [P(X(d), yAbs - 1), P(X(d), yAbs + FILA + 1)]);
         txt.push({ E: (X(d) - 2) * M, N: (yAbs + 1) * M, h: ALT * M, texto: (d >= 0 ? '+' : '') + d.toFixed(0) });
         txt.push({ E: (X(d) - 2) * M, N: (yTer + 1) * M, h: ALT * M, texto: ht === null ? '-' : ht.toFixed(2) });
-        txt.push({ E: (X(d) - 2) * M, N: (yDis + 1) * M, h: ALT * M, texto: opc.cota.toFixed(2) });
+        txt.push({ E: (X(d) - 2) * M, N: (yDis + 1) * M, h: ALT * M, texto: cotaSec === null ? '-' : cotaSec.toFixed(2) });
       }
       txt.push({ E: (X(opc.semi) + 2) * M, N: (yAbs + 1) * M, h: ALT * M, texto: 'ABSC.' });
       txt.push({ E: (X(opc.semi) + 2) * M, N: (yTer + 1) * M, h: ALT * M, texto: 'TERR.' });
       txt.push({ E: (X(opc.semi) + 2) * M, N: (yDis + 1) * M, h: ALT * M, texto: 'DIS.' });
-      txt.push({ E: (X(0) + 1) * M, N: (oy + 4 * FILA + (opc.cota - hB) * 1000 / esc + 1) * M, h: ALT * M, texto: 'D ' + opc.cota.toFixed(2) });
+      if (cotaSec !== null) txt.push({ E: (X(0) + 1) * M, N: (oy + 4 * FILA + (cotaSec - hB) * 1000 / esc + 1) * M, h: ALT * M, texto: 'D ' + cotaSec.toFixed(2) });
       txt.push({ E: (X(0) + 1) * M, N: (yTop - 1) * M, h: ALT * M, texto: 'E ' + sec.s.toFixed(1) + ' m  corte ' + sec.areaCorte.toFixed(2) + ' m2  relleno ' + sec.areaRelleno.toFixed(2) + ' m2' });
       alturaFila = Math.max(alturaFila, altoTotal);
       x += anchoMM + 15;
     });
     txt.push({ E: 15 * M, N: 292 * M, h: 4 * M, texto: opc.titulo || 'SECCIONES TRANSVERSALES' });
-    txt.push({ E: 15 * M, N: 287 * M, h: 2.5 * M, texto: 'Escala 1:' + esc + '  Cota de diseño ' + opc.cota.toFixed(2) + ' m  Ancho a cada lado ' + opc.semi + ' m  Abscisas cada ' + paso + ' m' });
+    txt.push({ E: 15 * M, N: 287 * M, h: 2.5 * M, texto: 'Escala 1:' + esc + '  Ancho a cada lado ' + opc.semi + ' m  Abscisas cada ' + paso + ' m' + (opc.cota !== undefined && opc.cota !== null ? '  Cota de diseño ' + opc.cota.toFixed(2) + ' m' : '  Cota de diseño: razante') });
     return [
       { nombre: 'SECC_MARCO', color: 7, lineas: ML.SECC_MARCO || [], textos: [] },
       { nombre: 'SECC_MALLA', color: 8, lineas: ML.SECC_MALLA || [], textos: [] },
@@ -1490,6 +1495,7 @@
     return estaciones.map(s => {
       const q = puntoEnLinea(linea, s);
       const nE = -q.dN, nN = q.dE;                  // perpendicular al eje
+      const cotaS = typeof cota === 'function' ? cota(s) : cota;   // cota de la razante en esta abscisa
       const perfil = [];
       for (let d = -semi; d <= semi + 1e-9; d += p) {
         const E = q.E + d * nE, N = q.N + d * nN;
@@ -1499,7 +1505,8 @@
       for (let i = 0; i < perfil.length - 1; i++) {
         const a = perfil[i], b = perfil[i + 1];
         if (a.h === null || b.h === null) continue;
-        const za = a.h - cota, zb = b.h - cota;
+        if (cotaS === null || cotaS === undefined) continue;
+        const za = a.h - cotaS, zb = b.h - cotaS;
         const ancho = b.d - a.d;
         if (za >= 0 && zb >= 0) areaCorte += (za + zb) / 2 * ancho;
         else if (za <= 0 && zb <= 0) areaRelleno += (-za - zb) / 2 * ancho;
@@ -1511,7 +1518,7 @@
           else { areaRelleno += (-za) / 2 * ancho1; areaCorte += zb / 2 * ancho2; }
         }
       }
-      return { s: s, E: q.E, N: q.N, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
+      return { s: s, E: q.E, N: q.N, cota: cotaS, perfil: perfil, areaCorte: areaCorte, areaRelleno: areaRelleno };
     });
   }
 
@@ -1574,7 +1581,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
+    alturaEnAbscisa, nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 

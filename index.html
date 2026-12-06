@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=64">
+<link rel="manifest" href="manifest.webmanifest?v=65">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=64">
+<link rel="stylesheet" href="css/estilo.css?v=65">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 64</span>
+      <span class="version">Versión 65</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -130,6 +130,13 @@
       <div class="botones">
         <label class="boton campo-b">Cota de diseño (m)
           <input type="text" id="cotaDiseno" inputmode="decimal" placeholder="997.50"></label>
+        <label class="boton campo-b">Cota cada (m)
+          <input type="text" id="pasoCota" value="1" style="width:55px"></label>
+        <label class="boton campo-b">Abscisa cada (m)
+          <input type="text" id="pasoEst" value="20" style="width:55px"></label>
+        <button id="btnRazante" type="button" class="boton grande primario"><span class="ico-b">〰️</span>Dibujar<br>razante</button>
+        <button id="btnTerminarRazante" type="button" class="boton">Terminar razante<br>(Enter)</button>
+        <button id="btnBorrarRazante" type="button" class="boton peligro">Borrar<br>razante</button>
         <button type="button" class="boton grande" data-panel="panel-exp-perfil"><span class="ico-b">💾</span>Exportar</button>
         <button id="btnDibujarEje" type="button" class="boton grande primario"><span class="ico-b">📏</span>Dibujar<br>eje</button>
         <label class="boton campo-b">Eje
@@ -366,8 +373,6 @@
       <div class="rejilla">
         <label class="campo">Escala H 1:<input type="text" id="escPerfilH" value="500"></label>
         <label class="campo">Escala V 1:<input type="text" id="escPerfilV" value="100"></label>
-        <label class="campo">Cota cada (m) <input type="text" id="pasoCota" value="1"></label>
-        <label class="campo">Abscisa cada (m) <input type="text" id="pasoEst" value="20"></label>
         <label class="campo">Tamaño de hoja (×) <input type="text" id="factorHoja" value="1"></label>
         <label class="campo"><input type="checkbox" id="chkIncPerfil"> Incluir en el dibujo completo</label>
         <label class="campo">Insertar en E <input type="text" id="insPerfilE" value="0"></label>
@@ -417,10 +422,10 @@
 
 </div>
 
-<script src="js/core.js?v=64"></script>
-<script src="js/app.js?v=64"></script>
-<script src="js/replanteo.js?v=64"></script>
-<script src="js/ui.js?v=64"></script>
+<script src="js/core.js?v=65"></script>
+<script src="js/app.js?v=65"></script>
+<script src="js/replanteo.js?v=65"></script>
+<script src="js/ui.js?v=65"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {

@@ -32,6 +32,10 @@
     modoEje: null,     // null | 'editar' (quitar vértices/tramos de un eje)
     perfilRes: null,   // último perfil calculado
     capasOff: new Set(), // capas apagadas en la exportación
+    razantePor: {},     // razante por eje: { 'E1': [{s,h}, ...] }
+    razanteModo: null,  // 'dibujar' mientras se marca la razante sobre el perfil
+    razanteDraft: [],   // vértices de la razante en curso
+    perfilMap: null,
     seccionesRes: null,// últimas secciones calculadas
     triTmp: [],        // puntos elegidos para crear un triángulo
     verTri: false,     // mostrar la red de triángulos
@@ -1271,38 +1275,121 @@
   // Script de AutoCAD con puntos, capas, números y descripciones
   /* ---------- perfil longitudinal y secciones transversales ---------- */
 
+  // Perfil en pantalla: terreno, malla con intervalos de cotas y abscisas, y la razante dibujada
+  function svgPerfilEditable(datos, razante, draft, L) {
+    const W = 800, H = 320, x0 = 50, x1 = 790, y0 = 20, y1 = 280;
+    const hs = datos.filter(d => d.h !== null).map(d => d.h).concat(razante ? razante.map(p => p.h) : []).concat(draft.map(p => p.h));
+    if (!hs.length) return '<p class="error">Sin datos de terreno.</p>';
+    const pc = numeroDe('pasoCota', 1), pe = numeroDe('pasoEst', 20);
+    const hMin = Math.floor(Math.min(...hs) / pc) * pc - pc, hMax = Math.ceil(Math.max(...hs) / pc) * pc + pc;
+    const X = s => x0 + s / L * (x1 - x0), Y = h => y1 - (h - hMin) / (hMax - hMin) * (y1 - y0);
+    estado.perfilMap = { x0: x0, x1: x1, y0: y0, y1: y1, W: W, H: H, L: L, hMin: hMin, hMax: hMax };
+    let s = '<svg id="svgPerfilEd" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="background:#0b1220;border-radius:6px;touch-action:none">';
+    for (let h = Math.ceil(hMin / pc) * pc; h <= hMax + 1e-9; h += pc) {
+      s += '<line x1="' + x0 + '" y1="' + Y(h) + '" x2="' + x1 + '" y2="' + Y(h) + '" stroke="#334155" stroke-width="0.6"/>';
+      s += '<text x="' + (x0 - 6) + '" y="' + (Y(h) + 3) + '" font-size="10" text-anchor="end" fill="#94a3b8">' + h.toFixed(pc < 1 ? 2 : 0) + '</text>';
+    }
+    for (let st = 0; st <= L + 1e-9; st += pe) {
+      s += '<line x1="' + X(st) + '" y1="' + y0 + '" x2="' + X(st) + '" y2="' + y1 + '" stroke="#334155" stroke-width="0.6"/>';
+      const km = Math.floor(st / 1000), m = Math.round(st - km * 1000);
+      s += '<text x="' + X(st) + '" y="' + (y1 + 14) + '" font-size="10" text-anchor="middle" fill="#94a3b8">' + km + '+' + String(m).padStart(3, '0') + '</text>';
+    }
+    const terr = datos.filter(d => d.h !== null).map(d => X(d.s) + ',' + Y(d.h)).join(' ');
+    if (terr) s += '<polyline points="' + terr + '" fill="none" stroke="#4ade80" stroke-width="1.8"/>';
+    if (razante && razante.length >= 2) s += '<polyline points="' + razante.map(p => X(p.s) + ',' + Y(p.h)).join(' ') + '" fill="none" stroke="#f87171" stroke-width="2"/>';
+    if (draft.length) {
+      if (draft.length >= 2) s += '<polyline points="' + draft.map(p => X(p.s) + ',' + Y(p.h)).join(' ') + '" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="5 3"/>';
+      draft.forEach(p => { s += '<circle cx="' + X(p.s) + '" cy="' + Y(p.h) + '" r="3.5" fill="#facc15"/>'; });
+    }
+    return s + '</svg>';
+  }
+
+  function renderPerfilTab() {
+    const pr = estado.perfilRes;
+    if (!pr) return;
+    const razante = estado.razantePor[pr.eje] || null;
+    const draft = estado.razanteModo ? estado.razanteDraft : [];
+    const aviso = estado.razanteModo
+      ? 'Toca el perfil para marcar los vértices de la razante. Enter termina, Retroceso quita el último, Escape cancela.'
+      : (razante ? 'Razante guardada: ' + razante.length + ' vértices.' : 'Sin razante. Pulsa Dibujar razante y marca la línea sobre el terreno.');
+    $('graficosCortes').innerHTML = '<div class="ayuda">' + esc(aviso) + '</div>' +
+      svgPerfilEditable(pr.datos.map(d => ({ s: d.s, h: d.h })), razante, draft, pr.longitud);
+  }
+
   function calcularPerfilTab() {
-    const cota = cotaDiseno();
-    if (cota === null) return avisoCortes('Escribe la cota de diseño en Corte y volumen.', true);
     const eje = obtenerTrazo($('selEje').value);
     if (!eje || eje.length < 2) return avisoCortes('Dibuja un eje (Dibujar eje) y elígelo en Eje.', true);
     const S = Core.superficie(estado.puntos);
-    const per = Core.perfilLongitudinal(S, eje, cota, numeroDe('pasoCalc', 0.5));
-    estado.perfilRes = { eje: $('selEje').value, cota: cota, longitud: per.longitud,
+    const per = Core.perfilLongitudinal(S, eje, null, numeroDe('pasoCalc', 0.5));
+    estado.perfilRes = { eje: $('selEje').value, cota: cotaDiseno(), longitud: per.longitud,
       datos: per.datos.map(d => ({ s: d.s, h: d.h })) };
-    const lim = limitesPuntos();
-    if (lim) { $('insPerfilE').value = (lim.maxE + 30).toFixed(3); $('insPerfilN').value = lim.minN.toFixed(3); }
-    $('graficosCortes').innerHTML = svgPerfil(estado.perfilRes.datos.map(d => ({ x: d.s, h: d.h })), cota,
-      'Perfil longitudinal · eje ' + $('selEje').value + ' · longitud ' + per.longitud.toFixed(2) + ' m', 800, 300);
+    renderPerfilTab();
     $('resumenVolumen').innerHTML = '<span class="ok">Perfil calculado: ' + per.longitud.toFixed(2) + ' m.</span>';
     if (window.verPanel) window.verPanel('panel-resultado');
   }
 
+  function iniciarRazante() {
+    if (!estado.perfilRes) return mostrar('Calcula el perfil primero.', true);
+    estado.razanteModo = 'dibujar';
+    estado.razanteDraft = [];
+    renderPerfilTab();
+    mostrar('Marca la razante sobre el perfil: toca cada vértice. Enter termina.');
+  }
+
+  function terminarRazante() {
+    if (!estado.razanteModo) return;
+    const pts = estado.razanteDraft.slice().sort((p, q) => p.s - q.s);
+    if (pts.length < 2) return mostrar('La razante necesita al menos 2 puntos.', true);
+    estado.razantePor[estado.perfilRes.eje] = pts;
+    estado.razanteModo = null; estado.razanteDraft = [];
+    renderPerfilTab();
+    mostrar('Razante guardada (' + pts.length + ' vértices). Las secciones usarán esta cota.');
+  }
+
+  function cancelarRazante() {
+    if (!estado.razanteModo) return;
+    estado.razanteModo = null; estado.razanteDraft = [];
+    renderPerfilTab();
+    mostrar('Razante cancelada.');
+  }
+
+  function quitarUltimoVerticeRazante() {
+    if (!estado.razanteModo || !estado.razanteDraft.length) return;
+    estado.razanteDraft.pop();
+    renderPerfilTab();
+  }
+
+  function tocarPerfilParaRazante(e) {
+    const svg = e.target.closest && e.target.closest('#svgPerfilEd');
+    if (!svg || !estado.razanteModo || !estado.perfilMap) return;
+    const m = estado.perfilMap, rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * m.W, py = (e.clientY - rect.top) / rect.height * m.H;
+    let s = (px - m.x0) / (m.x1 - m.x0) * m.L;
+    s = Math.max(0, Math.min(m.L, s));
+    const h = m.hMin + (m.y1 - py) / (m.y1 - m.y0) * (m.hMax - m.hMin);
+    estado.razanteDraft.push({ s: Number(s.toFixed(3)), h: Number(h.toFixed(3)) });
+    renderPerfilTab();
+  }
+
   function calcularSeccionesTab() {
-    const cota = cotaDiseno();
-    if (cota === null) return avisoCortes('Escribe la cota de diseño en Corte y volumen.', true);
     const eje = obtenerTrazo($('selEje').value);
-    if (!eje || eje.length < 2) return avisoCortes('Dibuja un eje (en Perfil longitudinal) y elígelo.', true);
+    if (!eje || eje.length < 2) return avisoCortes('Dibuja un eje y elígelo en Perfil longitudinal.', true);
+    const razante = estado.razantePor[$('selEje').value] || null;
+    const cotaCte = cotaDiseno();
+    if (!razante && cotaCte === null) return avisoCortes('Dibuja la razante en Perfil longitudinal (o escribe la cota de diseño).', true);
+    const cotaFn = razante ? (s => Core.alturaEnAbscisa(razante, s)) : cotaCte;
     const S = Core.superficie(estado.puntos);
     const inter = numeroDe('intervaloSec', 5), semi = numeroDe('semiancho', 10);
-    const secs = Core.seccionesTransversales(S, eje, cota, inter, semi, numeroDe('pasoCalc', 0.5));
-    estado.seccionesRes = { eje: $('selEje').value, cota: cota, intervalo: inter, semi: semi, secs: secs };
-    const limS = limitesPuntos();
-    if (limS) { $('insSeccE').value = (limS.maxE + 30).toFixed(3); $('insSeccN').value = (limS.minN - 120).toFixed(3); }
-    const html = secs.map(sec => svgPerfil(sec.perfil.map(p => ({ x: p.d, h: p.h })), cota,
-      'Sección en ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²', 300, 200)).join('');
+    const secs = Core.seccionesTransversales(S, eje, cotaFn, inter, semi, numeroDe('pasoCalc', 0.5));
+    estado.seccionesRes = { eje: $('selEje').value, cota: cotaCte, razante: razante, intervalo: inter, semi: semi, secs: secs };
+    const html = secs.map(sec => {
+      const datosSec = sec.perfil.filter(p => p.h !== null);
+      const cotaSec = sec.cota !== null && sec.cota !== undefined ? sec.cota : (datosSec.length ? datosSec.reduce((t, p) => t + p.h, 0) / datosSec.length : 0);
+      return svgPerfil(datosSec.map(p => ({ x: p.d, h: p.h })), cotaSec,
+        'Sección en ' + sec.s.toFixed(1) + ' m · corte ' + sec.areaCorte.toFixed(2) + ' m² · relleno ' + sec.areaRelleno.toFixed(2) + ' m²', 300, 200);
+    }).join('');
     $('graficosCortes').innerHTML = '<h3>Secciones transversales</h3><div class="grid-secciones">' + html + '</div>';
-    $('resumenVolumen').innerHTML = '<span class="ok">' + secs.length + ' secciones calculadas cada ' + inter + ' m.</span>';
+    $('resumenVolumen').innerHTML = '<span class="ok">' + secs.length + ' secciones calculadas cada ' + inter + ' m' + (razante ? ' con la razante' : ' con la cota fija') + '.</span>';
     if (window.verPanel) window.verPanel('panel-resultado');
   }
 
@@ -1473,16 +1560,15 @@
     } else if (que === 'perfil') {
       const pr = estado.perfilRes;
       if (!pr) return mostrar('Calcula el perfil primero (pestaña Perfil longitudinal).', true);
-      const cota = cotaDiseno(); if (cota === null) return mostrar('Escribe la cota de diseño en Perfil longitudinal.', true);
-      const capas = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: cota, escH: leerNumero('escPerfilH', 500),
+      const cota = cotaDiseno();
+      const capas = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: cota, razante: estado.razantePor[pr.eje] || null, escH: leerNumero('escPerfilH', 500),
         escV: leerNumero('escPerfilV', 100), pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20),
         factor: leerNumero('factorHoja', 1), titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje });
       descargar(base + '_perfil.dxf', Core.generarDXFLineas(capas, { capasOff: off }), 'application/dxf');
     } else if (que === 'secciones') {
       const sr = estado.seccionesRes;
       if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
-      const cota = cotaDiseno(); if (cota === null) return mostrar('Escribe la cota de diseño en Perfil longitudinal.', true);
-      const capas = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: cota, esc: leerNumero('escSecc', 200),
+      const capas = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: sr.cota, esc: leerNumero('escSecc', 200),
         pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo, factor: leerNumero('factorHoja', 1),
         titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje });
       descargar(base + '_secciones.dxf', Core.generarDXFLineas(capas, { capasOff: off }), 'application/dxf');
@@ -1584,6 +1670,11 @@
     document.addEventListener('keydown', e => {
       const enCampo = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
       if (enCampo) return;
+      if (estado.razanteModo) {
+        if (e.key === 'Enter') { e.preventDefault(); terminarRazante(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); cancelarRazante(); return; }
+        if (e.key === 'Backspace') { e.preventDefault(); quitarUltimoVerticeRazante(); return; }
+      }
       if (e.key === 'Enter' && estado.dibujo) { e.preventDefault(); terminarDibujo(); return; }
       if (e.key === 'Escape') { e.preventDefault(); cancelarEdicion(); return; }
       if (e.key === 'Backspace' && (estado.dibujo || estado.modoEje)) { e.preventDefault(); quitarUltimoPunto(); return; }
@@ -1744,6 +1835,16 @@
       avisoCortes(n + ' elemento(s) borrado(s): ' + elegidos.join(', ') + '.', false);
     });
     $('btnPerfil').addEventListener('click', calcularPerfilTab);
+    $('btnRazante').addEventListener('click', iniciarRazante);
+    $('btnTerminarRazante').addEventListener('click', terminarRazante);
+    $('btnBorrarRazante').addEventListener('click', () => {
+      if (!estado.perfilRes) return;
+      delete estado.razantePor[estado.perfilRes.eje];
+      renderPerfilTab(); mostrar('Razante borrada.');
+    });
+    $('graficosCortes').addEventListener('pointerup', tocarPerfilParaRazante);
+    $('pasoCota').addEventListener('change', () => { if (estado.perfilRes) renderPerfilTab(); });
+    $('pasoEst').addEventListener('change', () => { if (estado.perfilRes) renderPerfilTab(); });
     $('btnSecciones').addEventListener('click', calcularSeccionesTab);
     $('btnTerminarEje').addEventListener('click', terminarDibujo);
     $('btnQuitarPunto').addEventListener('click', quitarUltimoPunto);
