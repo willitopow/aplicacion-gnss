@@ -1731,6 +1731,7 @@
     });
     $('btnImprimir').addEventListener('click', imprimirPlano);
     $('btnExpDibujo').addEventListener('click', exportarDibujoCompleto);
+    $('btnExpTodo').addEventListener('click', exportarDibujoCompleto);
     $('btnExpScr').addEventListener('click', exportarScrPuntos);
     $('btnExpPuntosCSV').addEventListener('click', exportarPuntosCSV);
     $('btnExpPerCSV').addEventListener('click', exportarPerfilCSV);

@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=61">
+<link rel="manifest" href="manifest.webmanifest?v=63">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=61">
+<link rel="stylesheet" href="css/estilo.css?v=63">
 </head>
 <body>
 <div class="app">
@@ -28,9 +28,10 @@
     <button class="pestana" data-tab="secciones" type="button">Secciones transversales</button>
     <button class="pestana" data-tab="marco" type="button">Marco y rótulo</button>
     <button class="pestana" data-tab="capas" type="button">Capas</button>
+    <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 61</span>
+      <span class="version">Versión 63</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -38,7 +39,7 @@
   <!-- ===== Cinta de botones de la pestaña activa ===== -->
   <div class="cinta">
 
-    <div class="grupo" data-tab="inicio">
+    <div class="grupo" data-tab="puntos" hidden>
       <div class="botones">
         <label class="boton grande boton-archivo"><span class="ico-b">📂</span>Importar<br>archivo
           <input type="file" id="archivo" accept=".csv,.txt,.dat,.tsv,.xls,.xlsx,.xlsm" hidden></label>
@@ -47,7 +48,7 @@
       </div>
       <div class="titulo-grupo">Datos</div>
     </div>
-    <div class="grupo" data-tab="inicio">
+    <div class="grupo" data-tab="puntos" hidden>
       <div class="botones">
         <button id="btnVista" type="button" class="boton grande"><span class="ico-b">⛶</span>Ajustar<br>vista</button>
         <label class="boton check-b"><input type="checkbox" id="chkEtqPts" checked> Nombres</label>
@@ -176,6 +177,14 @@
         <button id="btnImprimir" type="button" class="boton grande primario"><span class="ico-b">🖨️</span>Imprimir</button>
       </div>
       <div class="titulo-grupo">Marco e impresión</div>
+    </div>
+
+    <div class="grupo" data-tab="exportar" hidden>
+      <div class="botones">
+        <button id="btnExpTodo" type="button" class="boton grande primario"><span class="ico-b">💾</span>Exportar dibujo<br>completo (.dxf)</button>
+        <button type="button" class="boton grande" data-panel="panel-exportar"><span class="ico-b">⚙️</span>Opciones y<br>otros formatos</button>
+      </div>
+      <div class="titulo-grupo">Exportar: un solo dibujo con todas las capas. Apaga las que no quieres en la pestaña Capas.</div>
     </div>
 
     <div class="grupo" data-tab="replanteo" hidden>
@@ -378,10 +387,10 @@
 
 </div>
 
-<script src="js/core.js?v=61"></script>
-<script src="js/app.js?v=61"></script>
-<script src="js/replanteo.js?v=61"></script>
-<script src="js/ui.js?v=61"></script>
+<script src="js/core.js?v=63"></script>
+<script src="js/app.js?v=63"></script>
+<script src="js/replanteo.js?v=63"></script>
+<script src="js/ui.js?v=63"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
