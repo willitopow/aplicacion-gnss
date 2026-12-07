@@ -180,6 +180,44 @@
     return { puntos: puntos, omitidos: omitidos, mapa: mapa, encabezado: inicio === 1 };
   }
 
+  // Reconoce el orden de las columnas por su contenido (cuando el archivo no tiene encabezado):
+  // texto -> código (C); enteros pequeños -> número de punto (P); dos columnas de coordenadas grandes
+  // -> la de valor menor es norte (N) y la otra este (E); decimales entre 0 y 9000 -> altura (A).
+  function detectarOrdenPorContenido(filas) {
+    filas = filas.filter(f => f && f.some(x => limpiar(x) !== ''));
+    const ncol = Math.max(...filas.map(f => f.length));
+    const cols = [];
+    for (let j = 0; j < ncol; j++) {
+      const vals = filas.map(f => limpiar(f[j])).filter(v => v !== '');
+      const nums = vals.map(v => aNumero(v)).filter(v => isFinite(v));
+      const esNum = nums.length >= vals.length * 0.9 && nums.length > 0;
+      cols.push({
+        j: j, vals: vals, nums: nums, esNum: esNum,
+        todosEnteros: esNum && nums.every(v => Number.isInteger(v)),
+        media: esNum ? nums.reduce((t, v) => t + v, 0) / nums.length : NaN,
+        min: esNum ? Math.min(...nums) : NaN, max: esNum ? Math.max(...nums) : NaN,
+        decimales: vals.some(v => /[.,]\d/.test(v))
+      });
+    }
+    const L = new Array(ncol).fill('-');
+    // texto: código
+    const texto = cols.filter(c => !c.esNum && c.vals.length);
+    if (texto.length) L[texto[0].j] = 'C';
+    // coordenadas: columnas numéricas grandes (más de 100000)
+    const grandes = cols.filter(c => c.esNum && c.min > 100000 && c.decimales);
+    if (grandes.length >= 2) {
+      const [a, b] = grandes.slice().sort((x, y) => x.media - y.media);
+      L[a.j] = 'N'; L[b.j] = 'E';
+    }
+    // altura: decimales entre 0 y 9000 que no sean coordenadas
+    const alt = cols.filter(c => c.esNum && c.decimales && c.min >= 0 && c.max <= 9000 && L[c.j] === '-');
+    if (alt.length) L[alt[0].j] = 'A';
+    // número de punto: enteros pequeños (el primero de ellos)
+    const ent = cols.filter(c => c.esNum && c.todosEnteros && L[c.j] === '-');
+    if (ent.length) L[ent[0].j] = 'P';
+    return L.join('');
+  }
+
   // Orden de columnas dado con letras: P punto/nombre, N norte, E este, A altura,
   // C código, D descripción, - ignorar. Ej.: "PNEAC" = punto, norte, este, altura, código.
   function filasPorOrden(filas, letras, conEncabezado) {
@@ -1690,7 +1728,7 @@
     agrupar, tipoSugerido, figuras, croquis, ajusteCirculo,
     triangular, curvasNivel, cruza, suavizarLinea, claveTri, filasPorOrden, letrasDeMapa, puntosATexto, ordenarPuntos, leerDXF, replanteoDatos,
     calcular, extension,
-    alturaEnAbscisa, puntosSospechosos, nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
+    alturaEnAbscisa, puntosSospechosos, detectarOrdenPorContenido, nombreLayerDXF, generarDXF, generarDXFLineas, generarSCR, generarPerfilDXF, generarSeccionesDXF, perfilCapas, seccionesCapas, generarCSV, aFormatoAutocad,
     superficie, volumenCorteRelleno, perfilLongitudinal, seccionesTransversales, dentroDePoligono, terrenoConExcavaciones
   };
 

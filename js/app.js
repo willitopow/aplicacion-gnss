@@ -158,16 +158,22 @@
     return false;
   }
 
+  // Importar: sin preguntar. Si el archivo tiene encabezado o un formato conocido se usa eso; si no,
+  // el orden de las columnas se reconoce por su contenido. El orden solo se pregunta al exportar.
   function procesar(filas) {
-    // Si escribiste el orden en Puntos (Orden de columnas al importar), se usa tal cual: no hay preguntas
     const manual = String($('ordenImportar').value || '').trim().toUpperCase();
     if (manual) {
       try { return aplicarImportacion(Core.filasPorOrden(filas, manual, $('ordenEncabezado').checked)); }
       catch (e) { return mostrar('Orden no válido: ' + e.message, true); }
     }
-    const r = Core.filasAPuntos(filas);
-    if (esAmbiguo(r, filas)) return abrirPanelOrden(filas, r);
-    aplicarImportacion(r);
+    let r = null;
+    try { r = Core.filasAPuntos(filas); } catch (e) { r = null; }
+    if (r && !esAmbiguo(r, filas)) return aplicarImportacion(r);
+    try {
+      return aplicarImportacion(Core.filasPorOrden(filas, Core.detectarOrdenPorContenido(filas), false));
+    } catch (e) {
+      return mostrar('No pude reconocer las columnas (norte y este): ' + e.message, true);
+    }
   }
 
   function abrirPanelOrden(filas, r) {

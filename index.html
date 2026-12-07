@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=72">
+<link rel="manifest" href="manifest.webmanifest?v=73">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=72">
+<link rel="stylesheet" href="css/estilo.css?v=73">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 72</span>
+      <span class="version">Versión 73</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -44,8 +44,8 @@
         <label class="boton grande boton-archivo"><span class="ico-b">📂</span>Importar<br>archivo
           <input type="file" id="archivo" accept=".csv,.txt,.dat,.tsv,.xls,.xlsx,.xlsm" hidden></label>
         <button type="button" class="boton grande" data-panel="panel-pegar"><span class="ico-b">📋</span>Pegar<br>texto</button>
-        <label class="boton campo-b">Orden de columnas al importar
-          <input type="text" id="ordenImportar" placeholder="ej. PNEAC" style="width:90px" title="P punto, N norte, E este, A altura, C código, D descripción, - ignorar"></label>
+        <label class="boton campo-b">Forzar orden al importar (opcional)
+          <input type="text" id="ordenImportar" placeholder="auto" style="width:90px" title="Déjalo vacío: la app reconoce las columnas sola. Si lo llenas: P punto, N norte, E este, A altura, C código, D descripción, - ignorar"></label>
         <button type="button" class="boton grande" data-panel="panel-agregar"><span class="ico-b">➕</span>Agregar<br>punto</button>
       </div>
       <div class="titulo-grupo">Datos</div>
@@ -435,10 +435,10 @@
 
 </div>
 
-<script src="js/core.js?v=72"></script>
-<script src="js/app.js?v=72"></script>
-<script src="js/replanteo.js?v=72"></script>
-<script src="js/ui.js?v=72"></script>
+<script src="js/core.js?v=73"></script>
+<script src="js/app.js?v=73"></script>
+<script src="js/replanteo.js?v=73"></script>
+<script src="js/ui.js?v=73"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
