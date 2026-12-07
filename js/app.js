@@ -167,7 +167,12 @@
   function abrirPanelOrden(filas, r) {
     estado.filasPendientes = filas;
     const ncol = Math.max.apply(null, filas.map(f => f.length));
-    $('ordenLetras').value = Core.letrasDeMapa(r.mapa, ncol);
+    let letras = Core.letrasDeMapa(r.mapa, ncol);
+    // Con cinco columnas y sin encabezado, la única columna sin asignar es la altura (A)
+    if (r.mapa.h === undefined && letras.length === 5 && letras.indexOf('-') >= 0) {
+      letras = letras.slice(0, letras.indexOf('-')) + 'A' + letras.slice(letras.indexOf('-') + 1);
+    }
+    $('ordenLetras').value = letras;
     $('ordenEncabezado').checked = false;
     $('ordenVista').innerHTML = filas.slice(0, 3).map(f => f.map(c => esc(String(c))).join('  |  ')).join('<br>');
     if (window.verPanel) window.verPanel('panel-orden');
