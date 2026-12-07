@@ -1471,43 +1471,78 @@
   }
 
   // Dibujo completo: puntos, figuras, curvas, marco, perfil y secciones, todo en un solo DXF
+  // Coordenada de inserción: la que escribiste, o una automática a la derecha del plano
+  function puntoInsercion(idE, idN, defE, defN) {
+    const e = String($(idE).value).trim(), n = String($(idN).value).trim();
+    return { E: e === '' || !isFinite(Number(e.replace(',', '.'))) ? defE : Number(e.replace(',', '.')),
+             N: n === '' || !isFinite(Number(n.replace(',', '.'))) ? defN : Number(n.replace(',', '.')) };
+  }
+
+  // Dibujo completo: plano, eje y zonas en planta, y cada hoja (perfil y secciones) como un bloque
+  // con su punto de inserción, para moverla en AutoCAD con MOVE.
   function exportarDibujoCompleto() {
     const base = estado.nombreBase || 'proyecto';
     const off = estado.capasOff;
     const ext = Core.extension(puntosDe(activas())) || { w: 1, h: 1 };
     const altTexto = Math.max(ext.w, ext.h, 1) / 200;
-    const capas = activas();
+    const lim = limitesPuntos();
+    const factor = leerNumero('factorHoja', 1);
+    const bloques = [];
+    // ejes y zonas dibujados en planta (van en sus propias capas)
     const extras = [];
+    const ejesL = estado.ejes.map(t => t.poly.map(p => ({ E: p.E, N: p.N })));
+    const zonasL = estado.zonas.map(t => t.poly.map(p => ({ E: p.E, N: p.N })));
+    if (ejesL.length) extras.push({ nombre: 'EJES', color: 6, lineas: ejesL, textos: [] });
+    if (zonasL.length) extras.push({ nombre: 'ZONAS', color: 4, lineas: zonasL, textos: [] });
+    const defPerfil = lim ? { E: lim.maxE + 30, N: lim.minN } : { E: 0, N: 0 };
+    let baseE = defPerfil.E, baseN = defPerfil.N;
     if ($('chkIncPerfil').checked) {
       const pr = estado.perfilRes;
       if (!pr) return mostrar('Calcula el perfil primero (pestaña Perfil longitudinal).', true);
-      const cap = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: pr.cota,
-        escH: leerNumero('escPerfilH', 500), escV: leerNumero('escPerfilV', 100),
-        pasoCota: leerNumero('pasoCota', 1), pasoEst: leerNumero('pasoEst', 20), titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje, factor: leerNumero('factorHoja', 1) });
-      const dx = leerNumero('insPerfilE', 0), dy = leerNumero('insPerfilN', 0);
-      cap.forEach(c => { c.dx = dx; c.dy = dy; extras.push(c); });
+      const cap = Core.perfilCapas({ datos: pr.datos, longitud: pr.longitud, cota: cotaDiseno(), razante: estado.razantePor[pr.eje] || null,
+        escH: leerNumero('escPerfilH', 500), escV: leerNumero('escPerfilV', 100), pasoCota: leerNumero('pasoCota', 1),
+        pasoEst: leerNumero('pasoEst', 20), factor: factor, titulo: 'PERFIL LONGITUDINAL - eje ' + pr.eje });
+      const ins = puntoInsercion('insPerfilE', 'insPerfilN', defPerfil.E, defPerfil.N);
+      bloques.push({ nombre: 'PERFIL_LONGITUDINAL', capas: cap, dx: ins.E, dy: ins.N });
+      baseE = ins.E; baseN = ins.N;
     }
     if ($('chkIncSecc').checked) {
       const sr = estado.seccionesRes;
       if (!sr) return mostrar('Calcula las secciones primero (pestaña Secciones transversales).', true);
-      const cap = Core.seccionesCapas({ secciones: sr.secs, semi: sr.semi, cota: sr.cota, esc: leerNumero('escSecc', 200),
-        pasoCota: leerNumero('pasoCota', 1), intervalo: sr.intervalo, titulo: 'SECCIONES TRANSVERSALES - eje ' + sr.eje, factor: leerNumero('factorHoja', 1) });
-      const dx = leerNumero('insSeccE', 0), dy = leerNumero('insSeccN', 0);
-      cap.forEach(c => { c.dx = dx; c.dy = dy; extras.push(c); });
+      const esc = leerNumero('escSecc', 200);
+      const anchoM = (2 * sr.semi * 1000 / esc + 30) * 0.001 * factor;     // ancho de cada hoja de sección
+      // alto de cada hoja (estimado con su rango de cotas)
+      const altoDe = sec => {
+        const hs = sec.perfil.filter(p => p.h !== null).map(p => p.h).concat(sec.cota !== null && sec.cota !== undefined ? [sec.cota] : []);
+        const rango = hs.length ? Math.max(...hs) - Math.min(...hs) : 1;
+        return (rango * 1000 / esc + 4 * 7 + 30) * 0.001 * factor;
+      };
+      const ins0 = puntoInsercion('insSeccE', 'insSeccN', baseE, baseN - 0.45 * factor);
+      const sep = 0.08 * factor, cols = 3;
+      let x = ins0.E, y = ins0.N, altoFila = 0, col = 0;
+      sr.secs.forEach((sec, i) => {
+        const cap = Core.seccionesCapas({ secciones: [sec], semi: sr.semi, cota: sr.cota, esc: esc, pasoCota: leerNumero('pasoCota', 1),
+          intervalo: sr.intervalo, factor: factor, titulo: 'SECCION ' + (i + 1) + ' - eje ' + sr.eje });
+        const dx = ins0.E + col * (anchoM + sep), dy = y;
+        bloques.push({ nombre: 'SECCION_' + (i + 1), capas: cap, dx: dx, dy: dy });
+        altoFila = Math.max(altoFila, altoDe(sec));
+        col++;
+        if (col === cols) { col = 0; y = y - altoFila - sep; altoFila = 0; }
+      });
     }
-    const marco = (estado.marco.activo && $('chkMarcoDXF').checked && estado.origen) ? primitivasMarco(estado.origen) : null;
-    if (!capas.length && !extras.length && !marco && !(estado.curvas && estado.curvas.curvas.length)) {
+    const marco = (estado.marco.activo && !off.has('MARCO') && $('chkMarcoDXF').checked && estado.origen) ? primitivasMarco(estado.origen) : null;
+    if (!activas().length && !extras.length && !bloques.length && !marco && !(estado.curvas && estado.curvas.curvas.length)) {
       return mostrar('No hay nada que exportar todavía.', true);
     }
-    const txt = Core.generarDXF(capas, {
+    const txt = Core.generarDXF(activas(), {
       marco: marco, alturaTexto: altTexto, etiquetasPuntos: $('chkDxfNumeros').checked,
       alturasPuntos: $('chkDxfAlturas').checked, alturaPuntos: leerNumero('dxfAlturaPuntos', 0.5),
       senal: $('dxfSenal').value, tamSenal: leerNumero('dxfTamSenal', 0.5), descripcion: true,
       curvas: estado.curvas && estado.curvas.curvas.length ? estado.curvas : null,
-      nivelesEtiq: nivelesEtiquetadosActual(), etiquetasArea: false, capasOff: off, extras: extras
+      nivelesEtiq: nivelesEtiquetadosActual(), etiquetasArea: false, capasOff: off, extras: extras, bloques: bloques
     });
     descargar(base + '_dibujo.dxf', txt, 'application/dxf');
-    mostrar('Dibujo completo exportado con ' + listarCapasExport().length + ' capas (' + off.size + ' apagadas).');
+    mostrar('Dibujo completo exportado: plano, ' + (bloques.length) + ' hoja(s) como bloque(s) y ' + listarCapasExport().length + ' capas.');
   }
 
   function exportarScrPuntos() {

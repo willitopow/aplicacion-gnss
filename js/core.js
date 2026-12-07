@@ -1043,7 +1043,8 @@
     const xFin = X(L);
     const peDib = pe * 1000 / escH >= 14 ? pe : Math.ceil(14 * escH / 1000 / pe) * pe;   // separación mínima en papel
     const estaciones = []; for (let s = 0; s <= L + 1e-9; s += peDib) estaciones.push(s);
-    if (estaciones[estaciones.length - 1] < L - 1e-9) estaciones.push(L);
+    // la última abscisa (el final del eje) solo se pone si no se encima con la anterior
+    if (L - estaciones[estaciones.length - 1] >= peDib * 0.5) estaciones.push(L);
     const st = s => { const km = Math.floor(s / 1000), m = Math.round(s - km * 1000); return km + '+' + String(m).padStart(3, '0'); };
     const malla = [], marcos = [], txt = [], tabla = [], terreno = [], raz = [];
     marcos.push(linea([[0, 0], [W, 0], [W, Hh], [0, Hh], [0, 0]]));
@@ -1221,6 +1222,7 @@
     }
     // Capas extra (perfil longitudinal, secciones transversales): van dentro del mismo dibujo
     (o.extras || []).forEach(ex => mapaCapa.set('__ex:' + ex.nombre, { ly: nombreLayerDXF(ex.nombre, usados), color: ex.color || 7 }));
+    (o.bloques || []).forEach(b => b.capas.forEach(ex => { if (!mapaCapa.has('__ex:' + ex.nombre)) mapaCapa.set('__ex:' + ex.nombre, { ly: nombreLayerDXF(ex.nombre, usados), color: ex.color || 7 }); }));
 
     const texto = (ly, x, y, s, alt) => {
       par(0, 'TEXT'); par(8, ly); par(10, num(x)); par(20, num(y)); par(30, '0');
@@ -1247,7 +1249,7 @@
 
     // BLOCKS: símbolos básicos usados por las capas con bloque
     const usados2 = [...new Set(capas.filter(c => c.tipo === 'puntos' && c.bloque && BLOQUES_BASICOS[c.bloque]).map(c => c.bloque))];
-    if (usados2.length) {
+    if (usados2.length || (o.bloques && o.bloques.length)) {
       par(0, 'SECTION'); par(2, 'BLOCKS');
       usados2.forEach(nombre => {
         par(0, 'BLOCK'); par(8, '0'); par(2, nombre); par(70, '0'); par(10, '0'); par(20, '0'); par(30, '0'); par(3, nombre);
@@ -1258,6 +1260,20 @@
             par(0, 'LINE'); par(8, '0'); par(10, num(f[1])); par(20, num(f[2])); par(30, '0');
             par(11, num(f[3])); par(21, num(f[4])); par(31, '0');
           }
+        });
+        par(0, 'ENDBLK'); par(8, '0');
+      });
+      (o.bloques || []).forEach(b => {
+        par(0, 'BLOCK'); par(8, '0'); par(2, b.nombre); par(70, 0); par(10, '0'); par(20, '0'); par(30, '0'); par(3, b.nombre);
+        b.capas.forEach(ex => {
+          const ly = mapaCapa.get('__ex:' + ex.nombre).ly;
+          (ex.lineas || []).forEach(pts => {
+            if (!pts || pts.length < 2) return;
+            par(0, 'POLYLINE'); par(8, ly); par(66, 1); par(10, '0'); par(20, '0'); par(30, '0');
+            pts.forEach(p => { par(0, 'VERTEX'); par(8, ly); par(10, num(p.E)); par(20, num(p.N)); par(30, '0'); });
+            par(0, 'SEQEND'); par(8, ly);
+          });
+          (ex.textos || []).forEach(t => texto(ly, t.E, t.N, t.texto, t.h || 0.0025));
         });
         par(0, 'ENDBLK'); par(8, '0');
       });
@@ -1360,6 +1376,10 @@
       });
     }
 
+    (o.bloques || []).forEach(b => {
+      par(0, 'INSERT'); par(8, '0'); par(2, b.nombre); par(10, num(b.dx || 0)); par(20, num(b.dy || 0)); par(30, '0');
+      par(41, 1); par(42, 1); par(43, 1); par(50, 0);
+    });
     (o.extras || []).forEach(ex => {
       const ly = mapaCapa.get('__ex:' + ex.nombre).ly;
       const dx = ex.dx || 0, dy = ex.dy || 0;

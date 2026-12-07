@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=69">
+<link rel="manifest" href="manifest.webmanifest?v=70">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=69">
+<link rel="stylesheet" href="css/estilo.css?v=70">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 69</span>
+      <span class="version">Versión 70</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -377,10 +377,10 @@
       <div class="rejilla">
         <label class="campo">Escala H 1:<input type="text" id="escPerfilH" value="500"></label>
         <label class="campo">Escala V 1:<input type="text" id="escPerfilV" value="100"></label>
-        <label class="campo">Tamaño de hoja (×) <input type="text" id="factorHoja" value="1"></label>
+        <label class="campo">Tamaño de hoja (×) <input type="text" id="factorHoja" value="100"></label>
         <label class="campo"><input type="checkbox" id="chkIncPerfil"> Incluir en el dibujo completo</label>
-        <label class="campo">Insertar en E <input type="text" id="insPerfilE" value="0"></label>
-        <label class="campo">Insertar en N <input type="text" id="insPerfilN" value="0"></label>
+        <label class="campo">Insertar en E <input type="text" id="insPerfilE" value="" placeholder="auto"></label>
+        <label class="campo">Insertar en N <input type="text" id="insPerfilN" value="" placeholder="auto"></label>
       </div>
       <div class="botones" style="margin-top:8px">
         <button id="btnExpPerDXF" type="button" class="boton grande primario">Perfil<br>(.dxf)</button>
@@ -394,8 +394,8 @@
       <div class="rejilla">
         <label class="campo">Escala 1:<input type="text" id="escSecc" value="200"></label>
         <label class="campo"><input type="checkbox" id="chkIncSecc"> Incluir en el dibujo completo</label>
-        <label class="campo">Insertar en E <input type="text" id="insSeccE" value="0"></label>
-        <label class="campo">Insertar en N <input type="text" id="insSeccN" value="0"></label>
+        <label class="campo">Insertar en E <input type="text" id="insSeccE" value="" placeholder="auto"></label>
+        <label class="campo">Insertar en N <input type="text" id="insSeccN" value="" placeholder="auto"></label>
       </div>
       <div class="botones" style="margin-top:8px">
         <button id="btnExpSecDXF" type="button" class="boton grande primario">Secciones<br>(.dxf)</button>
@@ -433,10 +433,10 @@
 
 </div>
 
-<script src="js/core.js?v=69"></script>
-<script src="js/app.js?v=69"></script>
-<script src="js/replanteo.js?v=69"></script>
-<script src="js/ui.js?v=69"></script>
+<script src="js/core.js?v=70"></script>
+<script src="js/app.js?v=70"></script>
+<script src="js/replanteo.js?v=70"></script>
+<script src="js/ui.js?v=70"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
