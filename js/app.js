@@ -159,6 +159,12 @@
   }
 
   function procesar(filas) {
+    // Si escribiste el orden en Puntos (Orden de columnas al importar), se usa tal cual: no hay preguntas
+    const manual = String($('ordenImportar').value || '').trim().toUpperCase();
+    if (manual) {
+      try { return aplicarImportacion(Core.filasPorOrden(filas, manual, $('ordenEncabezado').checked)); }
+      catch (e) { return mostrar('Orden no válido: ' + e.message, true); }
+    }
     const r = Core.filasAPuntos(filas);
     if (esAmbiguo(r, filas)) return abrirPanelOrden(filas, r);
     aplicarImportacion(r);
