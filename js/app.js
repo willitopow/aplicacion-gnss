@@ -426,6 +426,12 @@
   }
 
   // Contenido del plano (pantalla e impresión): puntos, figuras, zonas, ejes y curvas con cota
+  // Nombre de capa de cada grupo (igual que en el DXF), para apagarlo en pantalla
+  function nombreCapaDibujo(c) {
+    if (c.tipo === 'puntos' && !c.comoLinea && !c.layerDXF) return 'PUNTOS';
+    return Core.nombreLayerDXF(c.layerDXF || c.layer || c.nombre, new Set());
+  }
+
   function construirDibujo(u, act, o) {
     const sx = p => p.E - o.x;
     const sy = p => -(p.N - o.y);
@@ -435,7 +441,11 @@
     let g = '';
     let hits = '';   // áreas de toque de los puntos (encima de todo)
     const dibujados = new Set();   // cada punto se dibuja una sola vez, aunque esté en varias capas
+    const off = estado.capasOff;   // capas apagadas en la pestaña Capas: no se dibujan
     act.forEach(c => {
+      const nm = nombreCapaDibujo(c);
+      if (c.tipo === 'puntos' && !c.comoLinea) { if (off.has('PUNTOS')) return; }
+      else if (off.has(nm)) return;
       const col = c.color;
       if (c.tipo === 'puntos') {
         c.puntos.forEach(p => {
@@ -443,7 +453,7 @@
           dibujados.add(p.orden);
           hits += '<circle class="pt" data-o="' + p.orden + '" cx="' + sx(p) + '" cy="' + sy(p) + '" r="' + (u * 6) + '" fill="rgba(0,0,0,0)" pointer-events="all"/>';
           g += '<circle cx="' + sx(p) + '" cy="' + sy(p) + '" r="' + (u * 1.5) + '" fill="' + col + '" pointer-events="none"/>';
-          if (etqPts) {
+          if (etqPts && !off.has('NUMEROS')) {
             g += '<text x="' + (sx(p) + u * 2) + '" y="' + (sy(p) - u * 1.5) +
                  '" font-size="' + (u * 5) + '" fill="#222">' + esc(etiquetaPunto(p)) + '</text>';
           }
@@ -530,14 +540,14 @@
     if ($('chkCurvas').checked && estado.curvas && estado.curvas.curvas.length) {
       estado.curvas.curvas.forEach(cv => cv.lineas.forEach(l => {
         const d = l.pts.map(p => sx(p) + ',' + sy(p)).join(' ');
-        g += '<polyline points="' + d + '" fill="none" stroke="#8b5a2b" stroke-width="' + (u * 0.6) + '"/>';
+        if (!off.has('CURVAS')) g += '<polyline points="' + d + '" fill="none" stroke="#8b5a2b" stroke-width="' + (u * 0.6) + '"/>';
         // Cota a lo largo de la curva: girada según la dirección de la línea, con halo blanco para leerla
         const n = l.pts.length, k = Math.floor(n / 2);
         const pa = l.pts[Math.max(0, k - 1)], pb = l.pts[Math.min(n - 1, k + 1)];
         let ang = Math.atan2(sy(pb) - sy(pa), sx(pb) - sx(pa)) * 180 / Math.PI;
         if (ang > 90) ang -= 180;
         if (ang < -90) ang += 180;
-        if (!nivEt || nivEt.has(cv.nivel)) g += '<text transform="translate(' + sx(l.etiqueta) + ',' + sy(l.etiqueta) + ') rotate(' + ang + ')" dy="' + (-u * 0.6) +
+        if (!off.has('CURVAS_TXT') && (!nivEt || nivEt.has(cv.nivel))) g += '<text transform="translate(' + sx(l.etiqueta) + ',' + sy(l.etiqueta) + ') rotate(' + ang + ')" dy="' + (-u * 0.6) +
              '" text-anchor="middle" font-size="' + (u * 3.5) + '" fill="#5b3a1a" stroke="#ffffff" stroke-width="' + (u * 0.9) +
              '" paint-order="stroke">' + cv.nivel.toFixed(2) + '</text>';
       }));
@@ -561,7 +571,7 @@
     // Tamaño en pantalla: los puntos y textos mantienen su tamaño al hacer zoom
     const u = (svg.clientWidth && svg.clientHeight) ? escalaPx(svg) * 3 : Math.max(estado.vb.w, 1e-6) / 400;
     const d = construirDibujo(u, act, o);
-    const marco = estado.marco.activo ? construirMarco(o, false) : '';
+    const marco = (estado.marco.activo && !estado.capasOff.has('MARCO')) ? construirMarco(o, false) : '';
     let red = '';
     if (estado.verTri && estado.curvas && estado.curvas.triangulos) {
       estado.curvas.triangulos.forEach(T => {
@@ -1940,9 +1950,10 @@
       if (!n) return;
       if (e.target.checked) estado.capasOff.delete(n); else estado.capasOff.add(n);
       renderCapasExp();
+      pintarMapa();
     });
-    $('capasTodasOn').addEventListener('click', () => { estado.capasOff.clear(); renderCapasExp(); });
-    $('capasTodasOff').addEventListener('click', () => { listarCapasExport().forEach(n => estado.capasOff.add(n)); renderCapasExp(); });
+    $('capasTodasOn').addEventListener('click', () => { estado.capasOff.clear(); renderCapasExp(); pintarMapa(); });
+    $('capasTodasOff').addEventListener('click', () => { listarCapasExport().forEach(n => estado.capasOff.add(n)); renderCapasExp(); pintarMapa(); });
     $('btnOrdenAplicar').addEventListener('click', procesarConOrden);
     window.linderosGetPuntos = () => estado.puntos;   // para el módulo de replanteo
     $('btnCSV').addEventListener('click', exportarCSV);
