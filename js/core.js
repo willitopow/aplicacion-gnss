@@ -292,7 +292,7 @@
     const get = (g, cod) => { const x = g.find(p => p[0] === cod); return x ? x[1] : undefined; };
     const num = (g, cod) => parseFloat(get(g, cod));
     const capaDe = g => get(g, 8) || '0';
-    const vertices = [], lineas = [], textos = [];
+    const vertices = [], lineas = [], textos = [], circulos = [];
     const addV = (E, N, tipo, capa, etiqueta) => {
       if (isFinite(E) && isFinite(N)) vertices.push({ id: vertices.length, E: E, N: N, tipo: tipo, capa: capa, etiqueta: etiqueta || '' });
     };
@@ -326,12 +326,15 @@
         k = j;
       } else if (e.tipo === 'INSERT') {
         addV(num(e.g, 10), num(e.g, 20), 'Bloque', capa, get(e.g, 2) || '');
+      } else if (e.tipo === 'CIRCLE' || e.tipo === 'ARC') {
+        const C = { E: num(e.g, 10), N: num(e.g, 20) }, r = num(e.g, 40);
+        if (isFinite(C.E) && isFinite(C.N)) circulos.push({ E: C.E, N: C.N, r: isFinite(r) ? r : 0, arco: e.tipo === 'ARC', capa: capa });
       } else if (e.tipo === 'TEXT' || e.tipo === 'MTEXT') {
         textos.push({ E: num(e.g, 10), N: num(e.g, 20), texto: get(e.g, 1) || '', capa: capa });
       }
     }
     if (!vertices.length && !lineas.length) throw new Error('No encontré puntos ni líneas en el plano.');
-    return { vertices: vertices, lineas: lineas, textos: textos };
+    return { vertices: vertices, lineas: lineas, textos: textos, circulos: circulos };
   }
 
   // Replanteo: distancia y rumbo (azimut, desde el Norte, sentido horario) desde la estación hasta el punto
