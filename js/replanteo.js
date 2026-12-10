@@ -150,7 +150,7 @@
   function calcular() {
     const est = estacion(), tgt = R.target;
     const out = $('repResultado');
-    if (!est) { out.innerHTML = '<span style="color:#fca5a5">Falta el punto de la estación (E y N).</span>'; return; }
+    if (!est) { out.innerHTML = '<span style="color:#fca5a5">Falta la estación (E y N).</span>'; return; }
     if (!tgt) { out.innerHTML = '<span style="color:#fca5a5">Marca el punto a replantear en el dibujo, o escribe su E y N.</span>'; return; }
     const r = Core.replanteoDatos(est, tgt);
     let html = '<b>Desde ' + (($('repEstNombre').value || 'estación').trim()) + ' hacia ' + (($('repTNombre').value || 'punto a replantear').trim()) + '</b><br>';
@@ -167,7 +167,7 @@
         let dif = leido - ang; if (dif > 180) dif -= 360; if (dif < -180) dif += 360;
         html += 'Ángulo leído en campo: ' + leido.toFixed(4) + '° → diferencia ' + dif.toFixed(4) + '°<br>';
       }
-    } else html += '<span style="color:#fde68a">Escribe la vista atrás para el ángulo horizontal.</span><br>';
+    } else html += '<span style="color:#fde68a">Sin vista atrás: solo distancia y azimut (así es en GNSS).</span><br>';
     if (r.dist < 0.005) html += '<b>Ya estás sobre el punto.</b>';
     out.innerHTML = html;
   }
@@ -199,6 +199,24 @@
   }
   function refrescar() { dibujar(); info(); lista(); }
 
+  // Listas de puntos del levantamiento para estación y vista atrás
+  function llenarPuntosLevantamiento() {
+    const ps = getPuntos();
+    const op = p => '<option value="' + p.idx + '">' + (p.nombre || (p.idx + 1)) + ' · E ' + f3(p.E) + ' · N ' + f3(p.N) + '</option>';
+    const lst = ps.map((p, i) => Object.assign({ idx: i }, p));
+    ['repEPunto', 'repVPunto'].forEach(id => { $(id).innerHTML = '<option value="">— escribir a mano —</option>' + lst.map(op).join(''); });
+  }
+  function alElegirPunto(prefijo) {
+    const idx = $(prefijo === 'E' ? 'repEPunto' : 'repVPunto').value;
+    if (idx === '') return;
+    const p = getPuntos()[Number(idx)];
+    if (!p) return;
+    $(prefijo === 'E' ? 'repEE' : 'repVE').value = p.E.toFixed(3);
+    $(prefijo === 'E' ? 'repEN' : 'repVN').value = p.N.toFixed(3);
+    $(prefijo === 'E' ? 'repEstNombre' : 'repVNombre').value = p.nombre || '';
+    refrescar();
+  }
+
   // ---------- carga del archivo ----------
   function cargarDesdeBytes(buf, nombre) {
     const cab = new Uint8Array(buf, 0, Math.min(buf.byteLength, 22));
@@ -211,6 +229,7 @@
       R.plano = Core.leerDXF(txt);
       R.target = null; R.hover = null;
       construirSnaps();
+      llenarPuntosLevantamiento();
       ajustarVista(); lista(); info();
       estado('Plano cargado: ' + nombre + ' (' + R.plano.vertices.length + ' puntos). Acércate con la rueda o con + / −.', true);
       const svg = $('repMapa'); if (svg && svg.scrollIntoView) svg.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -243,17 +262,13 @@
       const tr = e.target.closest('tr[data-E]');
       if (tr) fijarObjetivo({ E: Number(tr.getAttribute('data-E')), N: Number(tr.getAttribute('data-N')), tipo: 'Vértice' });
     });
-    $('repUsarPunto').addEventListener('click', () => {
-      const p = getPuntos()[Number($('repPunto').value)];
-      if (!p) return;
-      $('repEE').value = p.E.toFixed(3); $('repEN').value = p.N.toFixed(3);
-      if (p.nombre) $('repEstNombre').value = p.nombre;
-      refrescar();
-    });
-    $('repRefrescar').addEventListener('click', () => {
-      $('repPunto').innerHTML = getPuntos().map((p, i) => '<option value="' + i + '">' + (p.nombre || (i + 1)) + ' (' + f3(p.E) + ', ' + f3(p.N) + ')</option>').join('');
-      refrescar();
-    });
+    // la lista se vuelve a llenar justo antes de desplegarla (los puntos pueden haberse importado después)
+    ['repEPunto', 'repVPunto'].forEach(id => $(id).addEventListener('pointerdown', () => {
+      const sel = $(id), v = sel.value; llenarPuntosLevantamiento(); sel.value = v;
+    }));
+    $('repEPunto').addEventListener('change', () => alElegirPunto('E'));
+    $('repVPunto').addEventListener('change', () => alElegirPunto('V'));
+    $('repRefrescar').addEventListener('click', () => { llenarPuntosLevantamiento(); refrescar(); });
     $('repAjustar').addEventListener('click', ajustarVista);
     $('repZoomMas').addEventListener('click', () => zoomCentro(1 / 1.5));
     $('repZoomMenos').addEventListener('click', () => zoomCentro(1.5));
@@ -317,7 +332,7 @@
     svg.addEventListener('pointercancel', soltar);
     svg.addEventListener('pointerleave', () => { R.hover = null; tip.style.display = 'none'; dibujar(); });
 
-    $('repPunto').innerHTML = getPuntos().map((p, i) => '<option value="' + i + '">' + (p.nombre || (i + 1)) + '</option>').join('');
+    llenarPuntosLevantamiento();
     info(); lista();
   }
 
