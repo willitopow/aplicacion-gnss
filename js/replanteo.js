@@ -44,6 +44,8 @@
       }
     }
     R.snaps = s.map(x => Object.assign({}, x, { E: x.E, N: x.N }));
+    R.segs = segs.map(sg => ({ A: aPlano(sg.A), B: aPlano(sg.B), capa: sg.capa }));
+    R.circs = R.plano.circulos.map(c => { const d = aPlano(c); return { E: d.E, N: d.N, r: c.r, capa: c.capa }; });
   }
 
   // Punto de referencia más cercano al puntero (coordenadas del plano ya con el ajuste)
@@ -54,6 +56,22 @@
       const d = Math.hypot(p.E - E, p.N - N);
       if (d > tol) return;
       if (!mejor || sn.prio < mejor.prio || (sn.prio === mejor.prio && d < mejor.d)) mejor = { tipo: sn.tipo, capa: sn.capa, E: p.E, N: p.N, prio: sn.prio, d: d };
+    });
+    if (mejor) return mejor;
+    // cualquier punto de una línea o de un círculo
+    (R.segs || []).forEach(sg => {
+      const dx = sg.B.E - sg.A.E, dy = sg.B.N - sg.A.N, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((E - sg.A.E) * dx + (N - sg.A.N) * dy) / L2));
+      const P = { E: sg.A.E + t * dx, N: sg.A.N + t * dy };
+      const d = Math.hypot(P.E - E, P.N - N);
+      if (d <= tol && (!mejor || d < mejor.d)) mejor = { tipo: 'Sobre línea', capa: sg.capa, E: P.E, N: P.N, prio: 4, d: d };
+    });
+    (R.circs || []).forEach(c => {
+      const dist = Math.hypot(E - c.E, N - c.N);
+      if (dist < 1e-9) return;
+      const P = { E: c.E + (E - c.E) / dist * c.r, N: c.N + (N - c.N) / dist * c.r };
+      const d = Math.abs(dist - c.r);
+      if (d <= tol && (!mejor || d < mejor.d)) mejor = { tipo: 'Sobre círculo', capa: c.capa, E: P.E, N: P.N, prio: 4, d: d };
     });
     return mejor;
   }
@@ -276,7 +294,9 @@
       const sn = R.plano ? snapEn(m.E, m.N, tolerancia()) : null;
       R.hover = sn;
       dibujar();
-      if (sn) mostrarTip(e.clientX, e.clientY, sn); else tip.style.display = 'none';
+      if (sn) mostrarTip(e.clientX, e.clientY, sn);
+      else if (R.plano) mostrarTip(e.clientX, e.clientY, { tipo: 'Punto libre', capa: null, E: m.E, N: m.N });
+      else tip.style.display = 'none';
     });
     const soltar = e => {
       if (R.pts) R.pts.delete(e.pointerId);
@@ -285,6 +305,7 @@
           const m = pxAMundo(e.clientX, e.clientY);
           const sn = snapEn(m.E, m.N, tolerancia());
           if (sn) fijarObjetivo({ E: sn.E, N: sn.N, tipo: sn.tipo, capa: sn.capa });
+          else fijarObjetivo({ E: m.E, N: m.N, tipo: 'Punto libre', capa: null });
         }
         R.drag = null; R.pinch = null;
       }
