@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Linderos">
-<link rel="manifest" href="manifest.webmanifest?v=78">
+<link rel="manifest" href="manifest.webmanifest?v=79">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/estilo.css?v=78">
+<link rel="stylesheet" href="css/estilo.css?v=79">
 </head>
 <body>
 <div class="app">
@@ -31,7 +31,7 @@
     <button class="pestana" data-tab="exportar" type="button">Exportar</button>
     <button class="pestana" data-tab="replanteo" type="button">Replanteo</button>
     <div class="barra-der">
-      <span class="version">Versión 78</span>
+      <span class="version">Versión 79</span>
       <button id="btnInstalar" type="button" class="btn-pequeno" hidden>Instalar</button>
     </div>
   </nav>
@@ -309,20 +309,36 @@
       <button id="btnOrdenAplicar" type="button" class="primario">Importar con este orden</button>
     </section>
 
-    <section id="panel-replanteo" class="flotante" hidden style="width:min(97vw,1000px);max-height:94vh;overflow:auto">
+    <section id="panel-replanteo" class="flotante" hidden style="width:min(97vw,1040px);max-height:94vh;overflow:auto">
       <header><b>Replanteo desde plano DXF</b><button type="button" class="cerrar-panel">✕</button></header>
-      <p class="ayuda"><b>Qué subir:</b> un plano <b>DXF</b> de AutoCAD, de <b>cualquier versión</b> (guardado como DXF ASCII). No se acepta DWG; si el DXF es binario, guárdalo como DXF ASCII.</p>
+      <p class="ayuda">Sirve para GNSS y para estación total. <b>Qué subir:</b> un DXF de AutoCAD de cualquier versión (ASCII). No se acepta DWG.</p>
       <div id="repEstado" style="font-weight:bold;margin:6px 0;padding:6px 8px;border-radius:6px;background:#1e293b;color:#e2e8f0">Todavía no subes ningún plano.</div>
-      <div class="rejilla">
-        <label class="campo">1. Plano DXF <input type="file" id="repArchivo" accept=".dxf"></label>
-        <label class="campo">Ajuste del plano ΔE / ΔN (m) <span style="display:flex;gap:6px"><input type="text" id="repDE" value="0"><input type="text" id="repDN" value="0"></span></label>
-        <label class="campo">2. Estación (E / N) <span style="display:flex;gap:6px"><input type="text" id="repEE" placeholder="E"><input type="text" id="repEN" placeholder="N"></span></label>
-        <label class="campo">Vista atrás (E / N) <span style="display:flex;gap:6px"><input type="text" id="repVE" placeholder="E"><input type="text" id="repVN" placeholder="N"></span></label>
-        <label class="campo">3. Punto a replantear (E / N) <span style="display:flex;gap:6px"><input type="text" id="repTE" placeholder="E (o márcalo en el plano)"><input type="text" id="repTN" placeholder="N"></span></label>
-        <label class="campo">Usar un punto del levantamiento como estación <select id="repPunto"></select></label>
-        <div><button type="button" id="repUsarPunto">Usar como estación</button> <button type="button" id="repRefrescar">Actualizar puntos</button> <button type="button" id="repAjustar">Ajustar plano</button></div>
-        <label class="campo">Buscar en la lista <input type="text" id="repBuscar"></label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+        <fieldset style="border:1px solid #334155;border-radius:8px;padding:8px">
+          <legend><b>Plano</b></legend>
+          <label class="campo">Archivo DXF <input type="file" id="repArchivo" accept=".dxf"></label>
+          <label class="campo">Ajuste del plano ΔE / ΔN (m)<span style="display:flex;gap:6px"><input type="text" id="repDE" value="0"><input type="text" id="repDN" value="0"></span></label>
+        </fieldset>
+        <fieldset style="border:1px solid #334155;border-radius:8px;padding:8px">
+          <legend><b>1. Estación</b> (donde se arma)</legend>
+          <label class="campo">Nombre <input type="text" id="repEstNombre" placeholder="ej. E1 o GNSS-1"></label>
+          <label class="campo">E / N <span style="display:flex;gap:6px"><input type="text" id="repEE" placeholder="E"><input type="text" id="repEN" placeholder="N"></span></label>
+          <label class="campo">Tomar de tu levantamiento <span style="display:flex;gap:6px"><select id="repPunto"></select><button type="button" id="repUsarPunto">Usar</button></span></label>
+        </fieldset>
+        <fieldset style="border:1px solid #334155;border-radius:8px;padding:8px">
+          <legend><b>2. Vista atrás</b> (punto conocido)</legend>
+          <label class="campo">Nombre <input type="text" id="repVNombre" placeholder="ej. PV-1"></label>
+          <label class="campo">E / N <span style="display:flex;gap:6px"><input type="text" id="repVE" placeholder="E"><input type="text" id="repVN" placeholder="N"></span></label>
+          <label class="campo">Ángulo leído en la estación total (opcional, °) <input type="text" id="repAngLeido" placeholder="ej. 45.2500"></label>
+        </fieldset>
+        <fieldset style="border:1px solid #334155;border-radius:8px;padding:8px">
+          <legend><b>3. Punto a replantear</b> (se llena al dar clic en el dibujo)</legend>
+          <label class="campo">Nombre <input type="text" id="repTNombre" placeholder="ej. P-15"></label>
+          <label class="campo">E / N <span style="display:flex;gap:6px"><input type="text" id="repTE" placeholder="E"><input type="text" id="repTN" placeholder="N"></span></label>
+          <button type="button" id="repCalc" class="primario" style="margin-top:6px;width:100%">Calcular azimut y distancia</button>
+        </fieldset>
       </div>
+      <div id="repResultado" class="resumen" style="margin-top:8px;min-height:40px">Escribe o marca los tres puntos y pulsa <b>Calcular</b>.</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
         <div style="position:relative;flex:2;min-width:300px">
           <svg id="repMapa" style="width:100%;height:460px;background:#0b1220;border-radius:6px;touch-action:none;cursor:crosshair"></svg>
@@ -334,10 +350,13 @@
         </div>
         <div style="flex:1;min-width:260px">
           <div id="repInfo" class="resumen"></div>
-          <div id="repLista" style="max-height:240px;overflow:auto;font-size:12px;margin-top:6px"></div>
+          <label class="campo" style="margin-top:6px">Buscar en la lista <input type="text" id="repBuscar"></label>
+          <div id="repLista" style="max-height:200px;overflow:auto;font-size:12px;margin-top:6px"></div>
+          <button type="button" id="repRefrescar" style="margin-top:6px">Actualizar puntos del levantamiento</button>
+          <button type="button" id="repAjustar" style="margin-top:6px">Ajustar plano</button>
         </div>
       </div>
-      <p class="ayuda">Acércate con la rueda del ratón, con dos dedos o con + / −. Pasa el ratón sobre el plano: el osnap marca el vértice, la intersección, el centro o el punto medio más cercano. Toca o haz clic y ese punto queda como punto a replantear.</p>
+      <p class="ayuda">Acércate con la rueda, con dos dedos o con + / −. El osnap toma vértices, intersecciones, centros y puntos medios; si no hay ninguno cerca, toma la línea o el círculo más cercano, o el punto exacto del clic.</p>
     </section>
 
 
@@ -444,10 +463,10 @@
 
 </div>
 
-<script src="js/core.js?v=78"></script>
-<script src="js/app.js?v=78"></script>
-<script src="js/replanteo.js?v=78"></script>
-<script src="js/ui.js?v=78"></script>
+<script src="js/core.js?v=79"></script>
+<script src="js/app.js?v=79"></script>
+<script src="js/replanteo.js?v=79"></script>
+<script src="js/ui.js?v=79"></script>
 <script>
   // Registro del service worker (requiere https o localhost)
   if ('serviceWorker' in navigator) {
